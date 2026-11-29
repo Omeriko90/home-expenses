@@ -7,6 +7,8 @@ import { TotalsFooterRow } from "@/components/shared/totals-footer-row";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, type TableColumn } from "@/components/ui/table/Table";
 import type { TxRow } from "@/components/features/transactions/transaction-form";
+import { DepositsCategoryBreakdown } from "./deposits-category-breakdown";
+import { groupDepositsByCategory } from "./deposits-summary";
 
 export function PortfolioDeposits({
   deposits,
@@ -31,7 +33,8 @@ export function PortfolioDeposits({
     );
   }
 
-  const total = deposits.reduce((sum, deposit) => sum + deposit.amount, 0);
+  const { categories: depositCategories, total } =
+    groupDepositsByCategory(deposits);
 
   const columns: TableColumn<TxRow>[] = [
     {
@@ -67,18 +70,23 @@ export function PortfolioDeposits({
   ];
 
   return (
-    <Card className="overflow-hidden">
-      <Table
-        columns={columns}
-        data={deposits}
-        rowKey={(deposit) => deposit.id}
-      />
-      <TotalsFooterRow>
-        <span className="text-muted-foreground">
-          {deposits.length} {t.investments.deposits}
-        </span>
-        <span className="tnum">{formatMoney(total, { decimals: true })}</span>
-      </TotalsFooterRow>
-    </Card>
+    <div className="flex flex-col gap-3">
+      {depositCategories.length > 1 && total > 0 && (
+        <DepositsCategoryBreakdown categories={depositCategories} total={total} />
+      )}
+      <Card className="overflow-hidden">
+        <Table
+          columns={columns}
+          data={deposits}
+          rowKey={(deposit) => deposit.id}
+        />
+        <TotalsFooterRow>
+          <span className="text-muted-foreground">
+            {deposits.length} {t.investments.deposits}
+          </span>
+          <span className="tnum">{formatMoney(total, { decimals: true })}</span>
+        </TotalsFooterRow>
+      </Card>
+    </div>
   );
 }
