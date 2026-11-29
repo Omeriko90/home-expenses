@@ -276,10 +276,7 @@ export function ImportDialog({
       title={t.import.title}
       description={<StepIndicator step={step} />}
       fullScreen
-      contentClassName={cn(
-        "overflow-hidden flex flex-col sm:max-h-[90dvh]",
-        step === "review" ? "sm:max-w-4xl" : "sm:max-w-lg",
-      )}
+      contentClassName={step === "review" ? "sm:max-w-4xl" : "sm:max-w-lg"}
       footerClassName="flex-row justify-between sm:justify-between"
       footer={
         <>
