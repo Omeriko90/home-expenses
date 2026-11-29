@@ -11,7 +11,11 @@ import {
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { formatMoney, cn } from "@/lib/utils";
-import { deleteTransaction } from "@/app/actions/transactions";
+import {
+  createTransaction,
+  updateTransaction,
+  deleteTransaction,
+} from "@/app/actions/transactions";
 import { EmptyState } from "@/components/shared/empty-state";
 import { MonthYearPicker } from "@/components/shared/month-year-picker";
 import { ImportDialog } from "@/components/features/import/import-dialog";
@@ -278,6 +282,12 @@ export function TransactionsView({
       {formOpen && (
         <TransactionForm
           open
+          title={editing ? t.transactions.edit : t.transactions.add}
+          onSubmit={(input, editingId) =>
+            editingId
+              ? updateTransaction(editingId, input)
+              : createTransaction(input)
+          }
           onClose={() => setFormOpen(false)}
           editing={editing}
           categories={categories}

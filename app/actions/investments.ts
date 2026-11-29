@@ -79,8 +79,6 @@ export async function deleteHolding(holdingId: string) {
   return { ok: true as const };
 }
 
-// Deposits are regular transactions tagged with an INVESTMENT category and
-// linked to a portfolio; their sum per year is the portfolio's deposits figure.
 async function assertDepositContext(
   portfolioId: string,
   categoryId: string,
