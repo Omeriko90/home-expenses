@@ -15,12 +15,7 @@ import type { AutocompleteOption } from "@/components/shared/autocomplete";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "@/components/ui/tabs/baseTabsComponents";
+import { Tabs } from "@/components/ui/tabs/Tabs";
 import {
   TransactionForm,
   type TxRow,
@@ -93,17 +88,11 @@ export function PortfolioSection({
     <div className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{portfolio.name}</h2>
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as PortfolioTab)}>
-        <div className="flex items-center justify-between gap-2">
-          <TabsList>
-            <TabsTrigger value={PortfolioTab.Holdings}>
-              {t.investments.holdings}
-            </TabsTrigger>
-            <TabsTrigger value={PortfolioTab.Deposits}>
-              {t.investments.deposits}
-            </TabsTrigger>
-          </TabsList>
-          {tab === PortfolioTab.Holdings ? (
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as PortfolioTab)}
+        actions={
+          tab === PortfolioTab.Holdings ? (
             <Button
               size="sm"
               onClick={() => setHoldingForm({ open: true, editing: null })}
@@ -117,37 +106,48 @@ export function PortfolioSection({
             >
               <Plus /> {t.investments.addDeposit}
             </Button>
-          )}
-        </div>
-
-        <TabsContent value={PortfolioTab.Holdings} className="mt-3">
-          {holdings.length === 0 ? (
-            <Card>
-              <CardContent className="py-8">
-                <p className="text-center text-sm text-muted-foreground">
-                  {t.investments.empty}
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <HoldingsAccordion
-              holdings={holdings}
-              onEdit={(holding) =>
-                setHoldingForm({ open: true, editing: holding })
-              }
-              onDelete={setToDelete}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value={PortfolioTab.Deposits} className="mt-3">
-          <PortfolioDeposits
-            deposits={deposits}
-            onEdit={(deposit) => setDepositForm({ open: true, editing: deposit })}
-            onDelete={setDepositToDelete}
-          />
-        </TabsContent>
-      </Tabs>
+          )
+        }
+        items={[
+          {
+            value: PortfolioTab.Holdings,
+            label: t.investments.holdings,
+            contentClassName: "mt-3",
+            content:
+              holdings.length === 0 ? (
+                <Card>
+                  <CardContent className="py-8">
+                    <p className="text-center text-sm text-muted-foreground">
+                      {t.investments.empty}
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : (
+                <HoldingsAccordion
+                  holdings={holdings}
+                  onEdit={(holding) =>
+                    setHoldingForm({ open: true, editing: holding })
+                  }
+                  onDelete={setToDelete}
+                />
+              ),
+          },
+          {
+            value: PortfolioTab.Deposits,
+            label: t.investments.deposits,
+            contentClassName: "mt-3",
+            content: (
+              <PortfolioDeposits
+                deposits={deposits}
+                onEdit={(deposit) =>
+                  setDepositForm({ open: true, editing: deposit })
+                }
+                onDelete={setDepositToDelete}
+              />
+            ),
+          },
+        ]}
+      />
 
       {holdingForm.open && (
         <HoldingForm
