@@ -3,7 +3,6 @@
 import { useMemo, useTransition } from "react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
-import { createTransaction, updateTransaction } from "@/app/actions/transactions";
 import {
   createTransactionFormSchema,
   TransactionKinds,
@@ -45,6 +44,7 @@ export function TransactionForm({
   categories,
   year,
   month,
+  title,
   mode = "transaction",
   onSubmit,
 }: {
@@ -54,8 +54,9 @@ export function TransactionForm({
   categories: TxCategory[];
   year: number;
   month: number;
+  title: string;
   mode?: "transaction" | "deposit";
-  onSubmit?: (
+  onSubmit: (
     input: TransactionInput,
     editingId: string | null,
   ) => Promise<unknown>;
@@ -75,13 +76,7 @@ export function TransactionForm({
         kind: values.kind,
         note: values.note.trim() || null,
       };
-      if (onSubmit) {
-        await onSubmit(input, editing?.id ?? null);
-      } else if (editing) {
-        await updateTransaction(editing.id, input);
-      } else {
-        await createTransaction(input);
-      }
+      await onSubmit(input, editing?.id ?? null);
       toast.success(t.common.save);
       onClose();
     });
@@ -108,15 +103,7 @@ export function TransactionForm({
     <FormDialog
       open={open}
       onClose={onClose}
-      title={
-        isDeposit
-          ? editing
-            ? t.investments.editDeposit
-            : t.investments.addDeposit
-          : editing
-            ? t.transactions.edit
-            : t.transactions.add
-      }
+      title={title}
       schema={schema}
       defaultValues={{
         date: editing

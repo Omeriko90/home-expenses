@@ -24,7 +24,7 @@ export function MonthDateField({
       name={name}
       control={control}
       render={({ field, fieldState }) => {
-        const d = field.value instanceof Date ? field.value : new Date();
+        const date = field.value instanceof Date ? field.value : new Date();
         return (
           <Field
             label={label}
@@ -36,8 +36,8 @@ export function MonthDateField({
           >
             <MonthYearInput
               id={name}
-              year={d.getUTCFullYear()}
-              month={d.getUTCMonth() + 1}
+              year={date.getUTCFullYear()}
+              month={date.getUTCMonth() + 1}
               onChange={(year, month) => {
                 field.onChange(new Date(Date.UTC(year, month - 1, 1)));
                 field.onBlur();

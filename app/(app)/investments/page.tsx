@@ -34,18 +34,18 @@ export default async function InvestmentsPage({
     ]);
 
   const depositsByPortfolio: Record<string, TxRow[]> = {};
-  for (const d of deposits) {
-    if (!d.portfolioId) continue;
-    (depositsByPortfolio[d.portfolioId] ??= []).push({
-      id: d.id,
-      date: d.date.toISOString(),
-      businessName: d.businessName,
-      amount: Number(d.amount),
-      categoryId: d.categoryId,
-      categoryName: d.category.name,
-      kind: d.kind,
-      month: d.month,
-      note: d.note,
+  for (const deposit of deposits) {
+    if (!deposit.portfolioId) continue;
+    (depositsByPortfolio[deposit.portfolioId] ??= []).push({
+      id: deposit.id,
+      date: deposit.date.toISOString(),
+      businessName: deposit.businessName,
+      amount: Number(deposit.amount),
+      categoryId: deposit.categoryId,
+      categoryName: deposit.category.name,
+      kind: deposit.kind,
+      month: deposit.month,
+      note: deposit.note,
     });
   }
 
