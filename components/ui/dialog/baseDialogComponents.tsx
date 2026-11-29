@@ -37,14 +37,14 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed z-50 bg-surface p-6 shadow-xl",
+        "fixed z-50 flex flex-col overflow-hidden bg-surface p-6 shadow-xl",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         fullScreen
           ? cn(
-              "inset-0 flex h-dvh w-full flex-col overflow-y-auto data-[state=open]:slide-in-from-bottom-4",
-              "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:overflow-visible sm:rounded-xl sm:border sm:border-border sm:data-[state=open]:zoom-in-95 sm:data-[state=open]:slide-in-from-bottom-0",
+              "inset-0 h-dvh w-full data-[state=open]:slide-in-from-bottom-4",
+              "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90dvh] sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border sm:border-border sm:data-[state=open]:zoom-in-95 sm:data-[state=open]:slide-in-from-bottom-0",
             )
-          : "left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border data-[state=open]:zoom-in-95",
+          : "left-1/2 top-1/2 max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border data-[state=open]:zoom-in-95",
         className,
       )}
       {...props}
