@@ -1,15 +1,12 @@
 "use client";
 
-import * as React from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
-import { useI18n } from "@/lib/i18n/context";
 import { formatMoneyCompact, formatPercent } from "@/lib/utils";
 import { colorFor } from "./chart-palette";
+import { ChartLegend } from "./chart-legend";
 import { ChartTooltip } from "./chart-tooltip";
 
 export type ShareSlice = { name: string; value: number; color?: string | null };
-
-const MAX_LEGEND_ITEMS = 8;
 
 export function SharePieChart({
   data,
@@ -18,12 +15,7 @@ export function SharePieChart({
   data: ShareSlice[];
   mode?: "money" | "percent";
 }) {
-  const { t } = useI18n();
-  const [expanded, setExpanded] = React.useState(false);
-
-  const total = data.reduce((s, d) => s + d.value, 0);
-  const collapsible = data.length > MAX_LEGEND_ITEMS;
-  const shown = expanded ? data : data.slice(0, MAX_LEGEND_ITEMS);
+  const total = data.reduce((sum, slice) => sum + slice.value, 0);
 
   return (
     <div className="flex flex-col gap-2 lg:h-full lg:flex-row lg:items-stretch lg:gap-4">
@@ -65,35 +57,12 @@ export function SharePieChart({
           </PieChart>
         </ResponsiveContainer>
       </div>
-      <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 lg:w-36 lg:shrink-0 lg:flex-col lg:flex-nowrap lg:items-start lg:gap-y-1.5 lg:overflow-y-auto">
-        {shown.map((d, i) => (
-          <li
-            key={d.name}
-            className="flex items-center gap-1.5 text-xs lg:min-w-0 lg:shrink-0"
-          >
-            <span
-              className="inline-block size-2 shrink-0 rounded-full"
-              style={{ backgroundColor: colorFor(d.color, i) }}
-            />
-            <span dir="auto" className="lg:min-w-0 lg:break-words">
-              {d.name}
-            </span>
-          </li>
-        ))}
-        {collapsible && (
-          <li>
-            <button
-              type="button"
-              onClick={() => setExpanded((e) => !e)}
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              {expanded
-                ? t.common.showLess
-                : t.common.showAll.replace("{n}", String(data.length))}
-            </button>
-          </li>
-        )}
-      </ul>
+      <ChartLegend
+        items={data.map((slice) => ({ name: slice.name, color: slice.color }))}
+        className="items-center lg:w-36 lg:shrink-0 lg:flex-col lg:flex-nowrap lg:items-start lg:overflow-y-auto"
+        itemClassName="lg:min-w-0 lg:shrink-0"
+        labelClassName="lg:min-w-0 lg:break-words"
+      />
     </div>
   );
 }
