@@ -13,7 +13,7 @@ import { CategoryForm } from "@/components/features/categories/category-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs/Tabs";
 import { Accordion } from "@/components/ui/accordion/Accordion";
 
 export type Category = {
@@ -65,32 +65,31 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-        <div className="flex items-center justify-between gap-2">
-          <TabsList>
-            <TabsTrigger value="EXPENSE">{t.common.expense}</TabsTrigger>
-            <TabsTrigger value="INVESTMENT">{t.common.investment}</TabsTrigger>
-          </TabsList>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as typeof tab)}
+        actions={
           <Button onClick={openAdd}>
             <Plus /> {t.categories.add}
           </Button>
-        </div>
-
-        {(["EXPENSE", "INVESTMENT"] as const).map((type) => {
-          const ofType = initial.filter((c) => c.type === type);
-          const active = ofType.filter((c) => !c.archived);
-          const archived = ofType.filter((c) => c.archived);
-          return (
-            <TabsContent key={type} value={type}>
-              {ofType.length === 0 ? (
+        }
+        items={(["EXPENSE", "INVESTMENT"] as const).map((type) => {
+          const ofType = initial.filter((category) => category.type === type);
+          const active = ofType.filter((category) => !category.archived);
+          const archived = ofType.filter((category) => category.archived);
+          return {
+            value: type,
+            label: type === "EXPENSE" ? t.common.expense : t.common.investment,
+            content:
+              ofType.length === 0 ? (
                 <EmptyState title={t.categories.empty} />
               ) : (
                 <div className="flex flex-col gap-4">
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {active.map((c) => (
+                    {active.map((category) => (
                       <CategoryCard
-                        key={c.id}
-                        category={c}
+                        key={category.id}
+                        category={category}
                         onEdit={openEdit}
                         onToggleArchive={toggleArchive}
                         onDelete={setToDelete}
@@ -107,10 +106,10 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
                           trigger: `${t.common.archived} (${archived.length})`,
                           content: (
                             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                              {archived.map((c) => (
+                              {archived.map((category) => (
                                 <CategoryCard
-                                  key={c.id}
-                                  category={c}
+                                  key={category.id}
+                                  category={category}
                                   className="opacity-60"
                                   onEdit={openEdit}
                                   onToggleArchive={toggleArchive}
@@ -124,11 +123,10 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
                     />
                   )}
                 </div>
-              )}
-            </TabsContent>
-          );
+              ),
+          };
         })}
-      </Tabs>
+      />
 
       {formOpen && (
         <CategoryForm

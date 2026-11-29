@@ -9,10 +9,13 @@ These follow the `baseXxxComponents.tsx` + `Xxx.tsx` structure: the base file ho
 | Component | Wrapper import | Base primitives import | Radix dependency |
 | --- | --- | --- | --- |
 | Select | `@/components/ui/select/Select` | `@/components/ui/select/baseSelectComponents` | `@radix-ui/react-select` |
+| MultiSelect | `@/components/ui/multi-select/MultiSelect` | — (composes Popover + ChipGroup) | `@radix-ui/react-popover` |
+| ChipGroup | `@/components/ui/chip-group/ChipGroup` | `@/components/ui/chip-group/Chip` | — |
 | Accordion | `@/components/ui/accordion/Accordion` | `@/components/ui/accordion/baseAccordionComponents` | `@radix-ui/react-accordion` |
 | DropdownMenu | `@/components/ui/dropdown-menu/DropdownMenu` | `@/components/ui/dropdown-menu/baseDropdownMenuComponents` | `@radix-ui/react-dropdown-menu` |
 | Dialog | `@/components/ui/dialog/Dialog` | `@/components/ui/dialog/baseDialogComponents` | `@radix-ui/react-dialog` |
 | Table | `@/components/ui/table/Table` | `@/components/ui/table/baseTableComponents` | — |
+| Tabs | `@/components/ui/tabs/Tabs` | `@/components/ui/tabs/baseTabsComponents` | `@radix-ui/react-tabs` |
 
 ```tsx
 import { Select } from "@/components/ui/select/Select";
@@ -30,6 +33,39 @@ import { Select } from "@/components/ui/select/Select";
 ```
 
 ```tsx
+import { MultiSelect } from "@/components/ui/multi-select/MultiSelect";
+
+<MultiSelect
+  values={selectedIds}            // empty array = no filter
+  onValuesChange={setSelectedIds}
+  placeholder="All categories"    // shown when nothing is selected
+  removeLabel="Remove"            // aria-label for the chip X buttons
+  className="w-44"
+  options={[{ value: "id1", label: "Groceries" }]}
+/>
+```
+
+```tsx
+import { ChipGroup } from "@/components/ui/chip-group/ChipGroup";
+
+<ChipGroup
+  items={[{ value: "id1", label: "Groceries" }]}
+  onRemove={(value) => remove(value)}  // omit for read-only chips
+  max={2}                              // defaults to 2; extra items collapse into a "+N" chip
+/>
+```
+
+```tsx
+import { Chip } from "@/components/ui/chip-group/Chip";
+
+<Chip
+  label="Groceries"
+  variant="success"                    // default | success | danger | warning | info
+  onRemove={() => remove()}            // omit for read-only chips
+/>
+```
+
+```tsx
 import { Accordion } from "@/components/ui/accordion/Accordion";
 
 <Accordion
@@ -37,6 +73,22 @@ import { Accordion } from "@/components/ui/accordion/Accordion";
   onValueChange={(open) => open.forEach(load)}
   items={[{ value: "a", trigger: "Title", content: <Body /> }]}
 />
+```
+
+```tsx
+import { Tabs } from "@/components/ui/tabs/Tabs";
+
+<Tabs
+  defaultValue="profile"     // omit to default to the first tab; pass value+onValueChange for controlled
+  items={[
+    { value: "profile", label: "Profile", content: <ProfileForm /> },
+    { value: "people", label: "People", content: <PeoplePanel /> },
+  ]}
+  actions={<YearSelect />}   // optional toolbar content rendered beside the triggers
+/>
+// `actions` suits toolbar content that's independent of the active tab (filters,
+// a year picker). When the toolbar depends on which tab is active (e.g. a
+// contextual add button), compose the base primitives directly instead.
 ```
 
 ```tsx
@@ -97,7 +149,6 @@ Dialogs are always mounted conditionally by the parent (`{open && <Dialog open o
 | Sheet | `@/components/ui/sheet` | `@radix-ui/react-dialog` |
 | Skeleton | `@/components/ui/skeleton` | — (composed by `components/shared/skeleton/*`) |
 | Sonner (toasts) | `@/components/ui/sonner` | — (sonner) |
-| Tabs (+ List/Trigger/Content) | `@/components/ui/tabs` | `@radix-ui/react-tabs` |
 | Tooltip | `@/components/ui/tooltip` | `@radix-ui/react-tooltip` |
 
 ## Form components (`components/ui/form/`)

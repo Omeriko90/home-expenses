@@ -1,42 +1,70 @@
 "use client";
 
-import * as React from "react";
+import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import type { PortfolioSummary } from "@/lib/summary";
-import { deleteHolding } from "@/app/actions/investments";
+import {
+  deleteHolding,
+  createDeposit,
+  updateDeposit,
+  deleteDeposit,
+} from "@/app/actions/investments";
 import type { AutocompleteOption } from "@/components/shared/autocomplete";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Tabs } from "@/components/ui/tabs/Tabs";
+import {
+  TransactionForm,
+  type TxRow,
+  type TxCategory,
+} from "@/components/features/transactions/transaction-form";
 import { HoldingForm, type Holding } from "./holding-form";
 import { HoldingsAccordion } from "./holdings-accordion";
-import { DepositsForm } from "./deposits-form";
+import { PortfolioDeposits } from "./portfolio-deposits";
+
+const PortfolioTab = {
+  Holdings: "holdings",
+  Deposits: "deposits",
+} as const;
+type PortfolioTab = (typeof PortfolioTab)[keyof typeof PortfolioTab];
 
 export function PortfolioSection({
-  portfolio: p,
+  portfolio,
   year,
   typeFilter,
   typeOptions,
+  investmentCategories,
+  deposits,
 }: {
   portfolio: PortfolioSummary;
   year: number;
   typeFilter: string | null;
   typeOptions: AutocompleteOption[];
+  investmentCategories: TxCategory[];
+  deposits: TxRow[];
 }) {
   const { t } = useI18n();
 
-  const holdings = typeFilter
-    ? p.holdings.filter((h) => h.type === typeFilter)
-    : p.holdings;
-  const [holdingForm, setHoldingForm] = React.useState<{
+  const [holdingForm, setHoldingForm] = useState<{
     open: boolean;
     editing: Holding | null;
   }>({ open: false, editing: null });
-  const [toDelete, setToDelete] = React.useState<Holding | null>(null);
-  const [depositsOpen, setDepositsOpen] = React.useState(false);
-  const [pending, startTransition] = React.useTransition();
+  const [toDelete, setToDelete] = useState<Holding | null>(null);
+  const [depositForm, setDepositForm] = useState<{
+    open: boolean;
+    editing: TxRow | null;
+  }>({ open: false, editing: null });
+  const [depositToDelete, setDepositToDelete] = useState<TxRow | null>(null);
+  const [tab, setTab] = useState<PortfolioTab>(PortfolioTab.Holdings);
+  const [pending, startTransition] = useTransition();
+
+  const currentMonth = new Date().getUTCMonth() + 1;
+  const holdings = typeFilter
+    ? portfolio.holdings.filter((holding) => holding.type === typeFilter)
+    : portfolio.holdings;
 
   function handleDelete() {
     if (!toDelete) return;
@@ -47,60 +75,109 @@ export function PortfolioSection({
     });
   }
 
+  function handleDeleteDeposit() {
+    if (!depositToDelete) return;
+    startTransition(async () => {
+      await deleteDeposit(depositToDelete.id);
+      toast.success(t.common.delete);
+      setDepositToDelete(null);
+    });
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">{p.name}</h2>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setDepositsOpen(true)}
-          >
-            {t.investments.setDeposits}
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setHoldingForm({ open: true, editing: null })}
-          >
-            <Plus /> {t.investments.addHolding}
-          </Button>
-        </div>
-      </div>
+      <h2 className="text-lg font-semibold">{portfolio.name}</h2>
 
-      {holdings.length === 0 ? (
-        <Card>
-          <CardContent className="py-8">
-            <p className="text-center text-sm text-muted-foreground">
-              {t.investments.empty}
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <HoldingsAccordion
-          holdings={holdings}
-          onEdit={(h) => setHoldingForm({ open: true, editing: h })}
-          onDelete={setToDelete}
-        />
-      )}
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as PortfolioTab)}
+        actions={
+          tab === PortfolioTab.Holdings ? (
+            <Button
+              size="sm"
+              onClick={() => setHoldingForm({ open: true, editing: null })}
+            >
+              <Plus /> {t.investments.addHolding}
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => setDepositForm({ open: true, editing: null })}
+            >
+              <Plus /> {t.investments.addDeposit}
+            </Button>
+          )
+        }
+        items={[
+          {
+            value: PortfolioTab.Holdings,
+            label: t.investments.holdings,
+            contentClassName: "mt-3",
+            content:
+              holdings.length === 0 ? (
+                <Card>
+                  <CardContent className="py-8">
+                    <p className="text-center text-sm text-muted-foreground">
+                      {t.investments.empty}
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : (
+                <HoldingsAccordion
+                  holdings={holdings}
+                  onEdit={(holding) =>
+                    setHoldingForm({ open: true, editing: holding })
+                  }
+                  onDelete={setToDelete}
+                />
+              ),
+          },
+          {
+            value: PortfolioTab.Deposits,
+            label: t.investments.deposits,
+            contentClassName: "mt-3",
+            content: (
+              <PortfolioDeposits
+                deposits={deposits}
+                onEdit={(deposit) =>
+                  setDepositForm({ open: true, editing: deposit })
+                }
+                onDelete={setDepositToDelete}
+              />
+            ),
+          },
+        ]}
+      />
 
       {holdingForm.open && (
         <HoldingForm
           open
-          onClose={() => setHoldingForm((s) => ({ ...s, open: false }))}
+          onClose={() => setHoldingForm((prev) => ({ ...prev, open: false }))}
           editing={holdingForm.editing}
-          portfolioId={p.id}
+          portfolioId={portfolio.id}
           year={year}
           typeOptions={typeOptions}
         />
       )}
-      {depositsOpen && (
-        <DepositsForm
+      {depositForm.open && (
+        <TransactionForm
           open
-          onClose={() => setDepositsOpen(false)}
-          portfolioId={p.id}
+          mode="deposit"
+          title={
+            depositForm.editing
+              ? t.investments.editDeposit
+              : t.investments.addDeposit
+          }
+          onSubmit={(input, editingId) =>
+            editingId
+              ? updateDeposit(editingId, input)
+              : createDeposit(portfolio.id, input)
+          }
+          onClose={() => setDepositForm((prev) => ({ ...prev, open: false }))}
+          editing={depositForm.editing}
+          categories={investmentCategories}
           year={year}
-          current={p.deposits}
+          month={depositForm.editing?.month ?? currentMonth}
         />
       )}
       {toDelete && (
@@ -110,6 +187,16 @@ export function PortfolioSection({
           title={t.investments.deleteConfirm}
           description={toDelete.instrument}
           onConfirm={handleDelete}
+          loading={pending}
+        />
+      )}
+      {depositToDelete && (
+        <ConfirmDialog
+          open
+          onClose={() => setDepositToDelete(null)}
+          title={t.investments.deleteDepositConfirm}
+          description={depositToDelete.businessName}
+          onConfirm={handleDeleteDeposit}
           loading={pending}
         />
       )}

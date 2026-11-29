@@ -7,28 +7,31 @@ import type { PortfolioSummary, YearlyInvestmentTotal } from "@/lib/summary";
 import { EmptyState } from "@/components/shared/empty-state";
 import { type AutocompleteOption } from "@/components/shared/autocomplete";
 import { INVESTMENT_TYPE_PRESETS } from "@/lib/investment-types";
+import type {
+  TxRow,
+  TxCategory,
+} from "@/components/features/transactions/transaction-form";
 import { Select } from "@/components/ui/select/Select";
 import { InvestmentCharts } from "./investment-charts";
 import { GroupSummaryCards } from "./group-summary-cards";
 import { PortfolioSection } from "./portfolio-section";
 import { YearSelect } from "@/components/shared/year-select";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs/Tabs";
 
 export function InvestmentsView({
   year,
   years,
   portfolios,
   yearlyTotals,
+  investmentCategories,
+  depositsByPortfolio,
 }: {
   year: number;
   years: number[];
   portfolios: PortfolioSummary[];
   yearlyTotals: YearlyInvestmentTotal[];
+  investmentCategories: TxCategory[];
+  depositsByPortfolio: Record<string, TxRow[]>;
 }) {
   const { t } = useI18n();
   const [tab, setTab] = React.useState<"MAIN" | "KIDS">("MAIN");
@@ -56,60 +59,66 @@ export function InvestmentsView({
     );
   }
 
+  const groupTabs = (["MAIN", "KIDS"] as const).map((group) => {
+    const groupPortfolios = group === "MAIN" ? main : kids;
+    const shown = typeFilter
+      ? groupPortfolios.filter((portfolio) =>
+          portfolio.holdings.some((holding) => holding.type === typeFilter),
+        )
+      : groupPortfolios;
+    return {
+      value: group,
+      label: group === "MAIN" ? t.investments.main : t.investments.kids,
+      contentClassName: "flex flex-col gap-6",
+      content:
+        shown.length === 0 ? (
+          <EmptyState icon={<TrendingUp />} title={t.investments.empty} />
+        ) : (
+          <>
+            <GroupSummaryCards portfolios={shown} typeFilter={typeFilter} />
+            <InvestmentCharts
+              portfolios={groupPortfolios}
+              yearlyTotals={yearlyTotals}
+              group={group}
+              type={typeFilter}
+            />
+            {shown.map((portfolio) => (
+              <PortfolioSection
+                key={portfolio.id}
+                portfolio={portfolio}
+                year={year}
+                typeFilter={typeFilter}
+                typeOptions={typeOptions}
+                investmentCategories={investmentCategories}
+                deposits={depositsByPortfolio[portfolio.id] ?? []}
+              />
+            ))}
+          </>
+        ),
+    };
+  });
+
   return (
-    <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-      <div className="flex items-center justify-between gap-2">
-        <TabsList>
-          <TabsTrigger value="MAIN">{t.investments.main}</TabsTrigger>
-          <TabsTrigger value="KIDS">{t.investments.kids}</TabsTrigger>
-        </TabsList>
+    <Tabs
+      value={tab}
+      onValueChange={(value) => setTab(value as typeof tab)}
+      items={groupTabs}
+      actions={
         <div className="flex items-center gap-2">
           <Select
             value={typeFilter ?? "all"}
-            onValueChange={(v) => setTypeFilter(v === "all" ? null : v)}
+            onValueChange={(value) =>
+              setTypeFilter(value === "all" ? null : value)
+            }
             className="w-44"
             options={[
               { value: "all", label: t.investments.allTypes },
-              ...usedTypes.map((v) => ({ value: v, label: v })),
+              ...usedTypes.map((type) => ({ value: type, label: type })),
             ]}
           />
           <YearSelect year={year} years={years} />
         </div>
-      </div>
-      {(["MAIN", "KIDS"] as const).map((group) => {
-        const groupPortfolios = group === "MAIN" ? main : kids;
-        const shown = typeFilter
-          ? groupPortfolios.filter((p) =>
-              p.holdings.some((h) => h.type === typeFilter),
-            )
-          : groupPortfolios;
-        return (
-          <TabsContent key={group} value={group} className="flex flex-col gap-6">
-            {shown.length === 0 ? (
-              <EmptyState icon={<TrendingUp />} title={t.investments.empty} />
-            ) : (
-              <>
-                <GroupSummaryCards portfolios={shown} typeFilter={typeFilter} />
-                <InvestmentCharts
-                  portfolios={groupPortfolios}
-                  yearlyTotals={yearlyTotals}
-                  group={group}
-                  type={typeFilter}
-                />
-                {shown.map((p) => (
-                  <PortfolioSection
-                    key={p.id}
-                    portfolio={p}
-                    year={year}
-                    typeFilter={typeFilter}
-                    typeOptions={typeOptions}
-                  />
-                ))}
-              </>
-            )}
-          </TabsContent>
-        );
-      })}
-    </Tabs>
+      }
+    />
   );
 }
