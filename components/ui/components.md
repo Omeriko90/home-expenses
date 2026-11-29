@@ -84,8 +84,10 @@ import { Tabs } from "@/components/ui/tabs/Tabs";
     { value: "profile", label: "Profile", content: <ProfileForm /> },
     { value: "people", label: "People", content: <PeoplePanel /> },
   ]}
+  actions={<YearSelect />}   // optional toolbar content rendered beside the triggers
 />
-// For a tab bar with extra toolbar content beside the triggers (filters, a
+// `actions` suits toolbar content that's independent of the active tab (filters,
+// a year picker). When the toolbar depends on which tab is active (e.g. a
 // contextual add button), compose the base primitives directly instead.
 ```
 
