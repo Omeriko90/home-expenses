@@ -61,10 +61,12 @@ export function FormDialog<
             onSubmit={methods.handleSubmit((values) =>
               onSubmit(values, methods),
             )}
-            className="flex min-h-0 flex-1 flex-col gap-4"
+            className="flex min-h-0 flex-1 flex-col"
             noValidate
           >
-            {children}
+            <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6">
+              {children}
+            </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>
                 {t.common.cancel}
