@@ -11,7 +11,7 @@ import {
 export type TabItemDef = {
   value: string;
   label: React.ReactNode;
-  content: React.ReactNode;
+  content?: React.ReactNode;
   triggerClassName?: string;
   contentClassName?: string;
 };
@@ -62,15 +62,17 @@ export function Tabs({
       ) : (
         list
       )}
-      {items.map((item) => (
-        <TabsContent
-          key={item.value}
-          value={item.value}
-          className={item.contentClassName}
-        >
-          {item.content}
-        </TabsContent>
-      ))}
+      {items.map((item) =>
+        item.content == null ? null : (
+          <TabsContent
+            key={item.value}
+            value={item.value}
+            className={item.contentClassName}
+          >
+            {item.content}
+          </TabsContent>
+        ),
+      )}
     </TabsRoot>
   );
 }

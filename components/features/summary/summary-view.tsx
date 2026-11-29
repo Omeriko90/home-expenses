@@ -10,11 +10,7 @@ import { StatCard } from "@/components/shared/stat-card";
 import { ChangeIndicator } from "@/components/shared/change-indicator";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card } from "@/components/ui/card";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs/baseTabsComponents";
+import { Tabs } from "@/components/ui/tabs/Tabs";
 import { ChartCard } from "@/components/shared/charts/chart-card";
 import { SharePieChart } from "@/components/shared/charts/share-pie-chart";
 import { MonthlyTotalsBarChart } from "@/components/shared/charts/monthly-totals-bar-chart";
@@ -110,12 +106,14 @@ export function SummaryView({
         <h2 className="text-lg font-semibold">{t.summary.spendByCategory}</h2>
         <div className="flex items-center gap-2">
           <YearSelect year={year} years={years} />
-          <Tabs value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
-            <TabsList>
-              <TabsTrigger value="money">{t.summary.shekel}</TabsTrigger>
-              <TabsTrigger value="percent">{t.summary.percent}</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <Tabs
+            value={mode}
+            onValueChange={(value) => setMode(value as typeof mode)}
+            items={[
+              { value: "money", label: t.summary.shekel },
+              { value: "percent", label: t.summary.percent },
+            ]}
+          />
         </div>
       </div>
 
