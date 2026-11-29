@@ -10,7 +10,11 @@ import { StatCard } from "@/components/shared/stat-card";
 import { ChangeIndicator } from "@/components/shared/change-indicator";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs/baseTabsComponents";
 import { ChartCard } from "@/components/shared/charts/chart-card";
 import { SharePieChart } from "@/components/shared/charts/share-pie-chart";
 import { MonthlyTotalsBarChart } from "@/components/shared/charts/monthly-totals-bar-chart";

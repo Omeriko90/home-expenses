@@ -20,7 +20,7 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
-} from "@/components/ui/tabs";
+} from "@/components/ui/tabs/baseTabsComponents";
 import {
   TransactionForm,
   type TxRow,
