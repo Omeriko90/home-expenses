@@ -1,0 +1,63 @@
+"use client";
+
+import * as React from "react";
+import {
+  Tabs as TabsRoot,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "./baseTabsComponents";
+
+export type TabItemDef = {
+  value: string;
+  label: React.ReactNode;
+  content: React.ReactNode;
+  triggerClassName?: string;
+  contentClassName?: string;
+};
+
+export function Tabs({
+  items,
+  value,
+  defaultValue,
+  onValueChange,
+  className,
+  listClassName,
+}: {
+  items: TabItemDef[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  className?: string;
+  listClassName?: string;
+}) {
+  return (
+    <TabsRoot
+      value={value}
+      defaultValue={defaultValue ?? items[0]?.value}
+      onValueChange={onValueChange}
+      className={className}
+    >
+      <TabsList className={listClassName}>
+        {items.map((item) => (
+          <TabsTrigger
+            key={item.value}
+            value={item.value}
+            className={item.triggerClassName}
+          >
+            {item.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {items.map((item) => (
+        <TabsContent
+          key={item.value}
+          value={item.value}
+          className={item.contentClassName}
+        >
+          {item.content}
+        </TabsContent>
+      ))}
+    </TabsRoot>
+  );
+}

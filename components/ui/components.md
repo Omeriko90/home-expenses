@@ -15,6 +15,7 @@ These follow the `baseXxxComponents.tsx` + `Xxx.tsx` structure: the base file ho
 | DropdownMenu | `@/components/ui/dropdown-menu/DropdownMenu` | `@/components/ui/dropdown-menu/baseDropdownMenuComponents` | `@radix-ui/react-dropdown-menu` |
 | Dialog | `@/components/ui/dialog/Dialog` | `@/components/ui/dialog/baseDialogComponents` | `@radix-ui/react-dialog` |
 | Table | `@/components/ui/table/Table` | `@/components/ui/table/baseTableComponents` | — |
+| Tabs | `@/components/ui/tabs/Tabs` | `@/components/ui/tabs/baseTabsComponents` | `@radix-ui/react-tabs` |
 
 ```tsx
 import { Select } from "@/components/ui/select/Select";
@@ -75,6 +76,20 @@ import { Accordion } from "@/components/ui/accordion/Accordion";
 ```
 
 ```tsx
+import { Tabs } from "@/components/ui/tabs/Tabs";
+
+<Tabs
+  defaultValue="profile"     // omit to default to the first tab; pass value+onValueChange for controlled
+  items={[
+    { value: "profile", label: "Profile", content: <ProfileForm /> },
+    { value: "people", label: "People", content: <PeoplePanel /> },
+  ]}
+/>
+// For a tab bar with extra toolbar content beside the triggers (filters, a
+// contextual add button), compose the base primitives directly instead.
+```
+
+```tsx
 import { DropdownMenu } from "@/components/ui/dropdown-menu/DropdownMenu";
 
 <DropdownMenu
@@ -132,7 +147,6 @@ Dialogs are always mounted conditionally by the parent (`{open && <Dialog open o
 | Sheet | `@/components/ui/sheet` | `@radix-ui/react-dialog` |
 | Skeleton | `@/components/ui/skeleton` | — (composed by `components/shared/skeleton/*`) |
 | Sonner (toasts) | `@/components/ui/sonner` | — (sonner) |
-| Tabs (+ List/Trigger/Content) | `@/components/ui/tabs` | `@radix-ui/react-tabs` |
 | Tooltip | `@/components/ui/tooltip` | `@radix-ui/react-tooltip` |
 
 ## Form components (`components/ui/form/`)

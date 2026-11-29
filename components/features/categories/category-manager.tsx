@@ -13,7 +13,12 @@ import { CategoryForm } from "@/components/features/categories/category-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs/baseTabsComponents";
 import { Accordion } from "@/components/ui/accordion/Accordion";
 
 export type Category = {
