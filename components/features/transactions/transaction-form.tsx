@@ -4,11 +4,11 @@ import { useMemo, useTransition } from "react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { createTransaction, updateTransaction } from "@/app/actions/transactions";
-import { createDeposit, updateDeposit } from "@/app/actions/investments";
 import {
   createTransactionFormSchema,
   TransactionKinds,
   type TransactionFormValues,
+  type TransactionInput,
 } from "@/lib/schemas/transactions";
 import type { AutocompleteOption } from "@/components/shared/autocomplete";
 import { FormDialog } from "@/components/ui/form/form-dialog";
@@ -46,7 +46,7 @@ export function TransactionForm({
   year,
   month,
   mode = "transaction",
-  portfolioId,
+  onSubmit,
 }: {
   open: boolean;
   onClose: () => void;
@@ -55,7 +55,10 @@ export function TransactionForm({
   year: number;
   month: number;
   mode?: "transaction" | "deposit";
-  portfolioId?: string;
+  onSubmit?: (
+    input: TransactionInput,
+    editingId: string | null,
+  ) => Promise<unknown>;
 }) {
   const { t } = useI18n();
   const [pending, startTransition] = useTransition();
@@ -72,9 +75,8 @@ export function TransactionForm({
         kind: values.kind,
         note: values.note.trim() || null,
       };
-      if (isDeposit && portfolioId) {
-        if (editing) await updateDeposit(editing.id, input);
-        else await createDeposit(portfolioId, input);
+      if (onSubmit) {
+        await onSubmit(input, editing?.id ?? null);
       } else if (editing) {
         await updateTransaction(editing.id, input);
       } else {
