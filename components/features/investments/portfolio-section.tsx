@@ -4,16 +4,17 @@ import * as React from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
-import { formatMoney } from "@/lib/utils";
 import type { PortfolioSummary } from "@/lib/summary";
-import { deleteHolding, deleteDeposit } from "@/app/actions/investments";
+import {
+  deleteHolding,
+  createDeposit,
+  updateDeposit,
+  deleteDeposit,
+} from "@/app/actions/investments";
 import type { AutocompleteOption } from "@/components/shared/autocomplete";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { EditDeleteActions } from "@/components/shared/edit-delete-actions";
-import { TotalsFooterRow } from "@/components/shared/totals-footer-row";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Table, type TableColumn } from "@/components/ui/table/Table";
 import {
   Tabs,
   TabsList,
@@ -27,6 +28,7 @@ import {
 } from "@/components/features/transactions/transaction-form";
 import { HoldingForm, type Holding } from "./holding-form";
 import { HoldingsAccordion } from "./holdings-accordion";
+import { PortfolioDeposits } from "./portfolio-deposits";
 
 export function PortfolioSection({
   portfolio: p,
@@ -63,6 +65,8 @@ export function PortfolioSection({
   const [tab, setTab] = React.useState<"holdings" | "deposits">("holdings");
   const [pending, startTransition] = React.useTransition();
 
+  const currentMonth = new Date().getUTCMonth() + 1;
+
   function handleDelete() {
     if (!toDelete) return;
     startTransition(async () => {
@@ -80,38 +84,6 @@ export function PortfolioSection({
       setDepositToDelete(null);
     });
   }
-
-  const depositsTotal = deposits.reduce((sum, d) => sum + d.amount, 0);
-
-  const depositColumns: TableColumn<TxRow>[] = [
-    {
-      header: t.transactions.date,
-      headClassName: "w-28",
-      cellClassName: "text-muted-foreground",
-      cell: (r) => `${t.months[r.month - 1]} ${new Date(r.date).getUTCFullYear()}`,
-    },
-    {
-      header: t.investments.depositSource,
-      cellClassName: "font-medium",
-      cell: (r) => r.businessName,
-    },
-    { header: t.common.category, cell: (r) => r.categoryName },
-    {
-      header: t.common.amount,
-      headClassName: "w-32 text-end",
-      cellClassName: "text-end tnum font-medium",
-      cell: (r) => formatMoney(r.amount, { decimals: true }),
-    },
-    {
-      headClassName: "w-20",
-      cell: (r) => (
-        <EditDeleteActions
-          onEdit={() => setDepositForm({ open: true, editing: r })}
-          onDelete={() => setDepositToDelete(r)}
-        />
-      ),
-    },
-  ];
 
   return (
     <div className="flex flex-col gap-3">
@@ -163,31 +135,11 @@ export function PortfolioSection({
         </TabsContent>
 
         <TabsContent value="deposits" className="mt-3">
-          {deposits.length === 0 ? (
-            <Card>
-              <CardContent className="py-8">
-                <p className="text-center text-sm text-muted-foreground">
-                  {t.investments.noDeposits}
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card className="overflow-hidden">
-              <Table
-                columns={depositColumns}
-                data={deposits}
-                rowKey={(r) => r.id}
-              />
-              <TotalsFooterRow>
-                <span className="text-muted-foreground">
-                  {deposits.length} {t.investments.deposits}
-                </span>
-                <span className="tnum">
-                  {formatMoney(depositsTotal, { decimals: true })}
-                </span>
-              </TotalsFooterRow>
-            </Card>
-          )}
+          <PortfolioDeposits
+            deposits={deposits}
+            onEdit={(deposit) => setDepositForm({ open: true, editing: deposit })}
+            onDelete={setDepositToDelete}
+          />
         </TabsContent>
       </Tabs>
 
@@ -205,12 +157,16 @@ export function PortfolioSection({
         <TransactionForm
           open
           mode="deposit"
-          portfolioId={p.id}
+          onSubmit={(input, editingId) =>
+            editingId
+              ? updateDeposit(editingId, input)
+              : createDeposit(p.id, input)
+          }
           onClose={() => setDepositForm((s) => ({ ...s, open: false }))}
           editing={depositForm.editing}
           categories={investmentCategories}
           year={year}
-          month={depositForm.editing?.month ?? 1}
+          month={depositForm.editing?.month ?? currentMonth}
         />
       )}
       {toDelete && (
