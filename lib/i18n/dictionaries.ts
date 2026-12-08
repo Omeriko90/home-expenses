@@ -46,6 +46,8 @@ const he = {
       active: "פעיל",
       archive: "העברה לארכיון",
       restore: "שחזור",
+      selectedCount: "{n} נבחרו",
+      clearSelection: "ניקוי בחירה",
     },
     errors: {
       required: "שדה חובה",
@@ -181,6 +183,7 @@ const he = {
       note: "הערה",
       empty: "אין הוצאות לתקופה זו",
       deleteConfirm: "למחוק את ההוצאה?",
+      bulkDeleteConfirm: "למחוק את ההוצאות שנבחרו?",
       count: "תנועות",
     },
     investments: {
@@ -308,6 +311,7 @@ const he = {
       fileCategory: "קטגוריה בקובץ",
       unassigned: "לא משויך",
       needCategory: "יש לשייך קטגוריה לכל השורות",
+      clearUnassigned: "הסרת שורות ללא קטגוריה",
       commit: "ייבוא",
       imported: "יובאו {n} הוצאות",
       back: "חזרה",
@@ -487,6 +491,8 @@ const en: Dictionary = {
       active: "Active",
       archive: "Archive",
       restore: "Restore",
+      selectedCount: "{n} selected",
+      clearSelection: "Clear selection",
     },
     errors: {
       required: "This field is required",
@@ -622,6 +628,7 @@ const en: Dictionary = {
       note: "Note",
       empty: "No expenses for this period",
       deleteConfirm: "Delete this expense?",
+      bulkDeleteConfirm: "Delete the selected expenses?",
       count: "transactions",
     },
     investments: {
@@ -749,6 +756,7 @@ const en: Dictionary = {
       fileCategory: "File category",
       unassigned: "Unassigned",
       needCategory: "Every row needs a category",
+      clearUnassigned: "Remove unassigned rows",
       commit: "Import",
       imported: "Imported {n} expenses",
       back: "Back",

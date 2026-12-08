@@ -6,6 +6,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,6 +16,7 @@ import {
   createTransaction,
   updateTransaction,
   deleteTransaction,
+  deleteTransactions,
 } from "@/app/actions/transactions";
 import { EmptyState } from "@/components/shared/empty-state";
 import { MonthYearPicker } from "@/components/shared/month-year-picker";
@@ -23,6 +25,7 @@ import { EditDeleteActions } from "@/components/shared/edit-delete-actions";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { TotalsFooterRow } from "@/components/shared/totals-footer-row";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -61,6 +64,8 @@ export function TransactionsView({
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<TxRow | null>(null);
   const [toDelete, setToDelete] = React.useState<TxRow | null>(null);
+  const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [bulkConfirmOpen, setBulkConfirmOpen] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
 
   const deferredQ = React.useDeferredValue(q);
@@ -121,7 +126,63 @@ export function TransactionsView({
     });
   }
 
+  const selectedRows = filtered.filter((r) => selected.has(r.id));
+
+  function toggleRow(id: string, checked: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+  function toggleAll(checked: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const r of filtered) {
+        if (checked) next.add(r.id);
+        else next.delete(r.id);
+      }
+      return next;
+    });
+  }
+  function handleBulkDelete() {
+    startTransition(async () => {
+      const res = await deleteTransactions(selectedRows.map((r) => r.id));
+      toast.success(
+        t.common.selectedCount.replace("{n}", String(res.count)),
+      );
+      setSelected(new Set());
+      setBulkConfirmOpen(false);
+    });
+  }
+
+  const allSelected =
+    filtered.length > 0 && filtered.every((r) => selected.has(r.id));
+  const headerChecked = allSelected
+    ? true
+    : selectedRows.length > 0
+      ? "indeterminate"
+      : false;
+
   const columns: TableColumn<TxRow>[] = [
+    {
+      headClassName: "w-10",
+      header: (
+        <Checkbox
+          checked={headerChecked}
+          onCheckedChange={(v) => toggleAll(v === true)}
+          aria-label={t.common.all}
+        />
+      ),
+      cell: (r) => (
+        <Checkbox
+          checked={selected.has(r.id)}
+          onCheckedChange={(v) => toggleRow(r.id, v === true)}
+          aria-label={r.businessName}
+        />
+      ),
+    },
     {
       header: t.transactions.date,
       headClassName: "w-28",
@@ -277,6 +338,28 @@ export function TransactionsView({
         </Card>
       )}
 
+      {selectedRows.length > 0 && (
+        <div className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-surface px-4 py-2 shadow-lg">
+          <span className="text-sm font-medium">
+            {t.common.selectedCount.replace("{n}", String(selectedRows.length))}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelected(new Set())}
+          >
+            {t.common.clearSelection}
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => setBulkConfirmOpen(true)}
+          >
+            <Trash2 /> {t.common.delete}
+          </Button>
+        </div>
+      )}
+
       {importOpen && <ImportDialog open onClose={() => setImportOpen(false)} />}
 
       {formOpen && (
@@ -303,6 +386,20 @@ export function TransactionsView({
           title={t.transactions.deleteConfirm}
           description={toDelete.businessName}
           onConfirm={handleDelete}
+          loading={pending}
+        />
+      )}
+
+      {bulkConfirmOpen && (
+        <ConfirmDialog
+          open
+          onClose={() => setBulkConfirmOpen(false)}
+          title={t.transactions.bulkDeleteConfirm}
+          description={t.common.selectedCount.replace(
+            "{n}",
+            String(selectedRows.length),
+          )}
+          onConfirm={handleBulkDelete}
           loading={pending}
         />
       )}
