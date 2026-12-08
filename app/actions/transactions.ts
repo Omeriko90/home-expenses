@@ -77,3 +77,14 @@ export async function deleteTransaction(id: string) {
   revalidatePath("/transactions");
   return { ok: true as const };
 }
+
+export async function deleteTransactions(ids: string[]) {
+  const { householdId } = await requireUser();
+  if (ids.length === 0) return { ok: true as const, count: 0 };
+  ids.forEach((id) => idSchema.parse(id));
+  const { count } = await prisma.transaction.deleteMany({
+    where: { id: { in: ids }, householdId },
+  });
+  revalidatePath("/transactions");
+  return { ok: true as const, count };
+}
