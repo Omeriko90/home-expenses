@@ -8,6 +8,7 @@ import {
   ArrowRight,
   ArrowLeft,
   Check,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
@@ -19,6 +20,7 @@ import {
   type CommitRow,
 } from "@/app/actions/import";
 import { Autocomplete } from "@/components/shared/autocomplete";
+import { IconButton } from "@/components/shared/icon-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select/Select";
@@ -267,6 +269,19 @@ export function ImportDialog({
         />
       ),
     },
+    {
+      headClassName: "w-12",
+      cell: (r) => (
+        <IconButton
+          label={t.common.delete}
+          onClick={() =>
+            setRows((prev) => prev.filter((x) => x.key !== r.key))
+          }
+        >
+          <Trash2 />
+        </IconButton>
+      ),
+    },
   ];
 
   return (
@@ -376,9 +391,20 @@ export function ImportDialog({
       {step === "review" && (
         <div className="flex flex-col gap-3 overflow-hidden">
           {unassignedCount > 0 && (
-            <p className="text-sm text-warning">
-              {unassignedCount} · {t.import.needCategory}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-warning">
+                {unassignedCount} · {t.import.needCategory}
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setRows((prev) => prev.filter((r) => r.categoryId))
+                }
+              >
+                <Trash2 /> {t.import.clearUnassigned}
+              </Button>
+            </div>
           )}
           <div className="overflow-y-auto rounded-lg border border-border">
             <Table
