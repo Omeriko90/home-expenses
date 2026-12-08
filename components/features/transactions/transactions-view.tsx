@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { MonthYearPicker } from "@/components/shared/month-year-picker";
 import { ImportDialog } from "@/components/features/import/import-dialog";
 import { EditDeleteActions } from "@/components/shared/edit-delete-actions";
+import { BulkActionBar } from "@/components/shared/bulk-action-bar";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { TotalsFooterRow } from "@/components/shared/totals-footer-row";
 import { Button } from "@/components/ui/button";
@@ -338,27 +339,18 @@ export function TransactionsView({
         </Card>
       )}
 
-      {selectedRows.length > 0 && (
-        <div className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-surface px-4 py-2 shadow-lg">
-          <span className="text-sm font-medium">
-            {t.common.selectedCount.replace("{n}", String(selectedRows.length))}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSelected(new Set())}
-          >
-            {t.common.clearSelection}
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => setBulkConfirmOpen(true)}
-          >
-            <Trash2 /> {t.common.delete}
-          </Button>
-        </div>
-      )}
+      <BulkActionBar
+        count={selectedRows.length}
+        onClear={() => setSelected(new Set())}
+      >
+        <Button
+          variant="danger"
+          size="sm"
+          onClick={() => setBulkConfirmOpen(true)}
+        >
+          <Trash2 /> {t.common.delete}
+        </Button>
+      </BulkActionBar>
 
       {importOpen && <ImportDialog open onClose={() => setImportOpen(false)} />}
 
