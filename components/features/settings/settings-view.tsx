@@ -17,11 +17,13 @@ export type SettingsUser = {
 export function SettingsView({
   user,
   householdName,
+  debitDay,
   members,
   invitations,
 }: {
   user: SettingsUser;
   householdName: string;
+  debitDay: number;
   members: Member[];
   invitations: Invitation[];
 }) {
@@ -49,6 +51,7 @@ export function SettingsView({
               <PeoplePanel
                 currentUser={user}
                 householdName={householdName}
+                debitDay={debitDay}
                 members={members}
                 invitations={invitations}
               />

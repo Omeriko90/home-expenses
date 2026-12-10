@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
 import { getExpectedMonthlyIncome } from "@/lib/income";
+import { currentBillingMonth } from "@/lib/billing";
+import { getDebitDay } from "@/lib/household";
 
 export const BASELINE_WINDOW_MONTHS = 6;
 export const VERDICT_FITS_MAX = 0.85;
@@ -235,11 +237,8 @@ export async function getForecast(
   householdId: string,
   rangeMonths: RangeMonths,
 ): Promise<ForecastData> {
-  const now = new Date();
-  const currentMonth: MonthKey = {
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-  };
+  const debitDay = await getDebitDay(householdId);
+  const currentMonth: MonthKey = currentBillingMonth(debitDay);
   const months = buildMonthRange(currentMonth, rangeMonths);
   const rangeYears = [...new Set(months.map((month) => month.year))];
   const windowMonths = completedWindowMonths(currentMonth);

@@ -44,6 +44,7 @@ export function TransactionForm({
   categories,
   year,
   month,
+  debitDay = 1,
   title,
   mode = "transaction",
   onSubmit,
@@ -54,6 +55,7 @@ export function TransactionForm({
   categories: TxCategory[];
   year: number;
   month: number;
+  debitDay?: number;
   title: string;
   mode?: "transaction" | "deposit";
   onSubmit: (
@@ -108,7 +110,7 @@ export function TransactionForm({
       defaultValues={{
         date: editing
           ? new Date(editing.date)
-          : new Date(Date.UTC(year, month - 1, 1)),
+          : new Date(Date.UTC(year, month - 1, debitDay)),
         businessName: editing?.businessName ?? "",
         amount: editing?.amount ?? undefined,
         categoryId: editing?.categoryId ?? "",

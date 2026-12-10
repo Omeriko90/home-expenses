@@ -24,14 +24,14 @@ export function Calendar({
       className={cn("p-3", className)}
       classNames={{
         months: "flex flex-col gap-4",
-        month: "flex flex-col gap-3",
-        month_caption: "flex items-center justify-between h-9",
+        month: "grid grid-cols-[auto_1fr_auto] items-center gap-y-3",
+        month_caption: "flex h-9 items-center justify-center",
         caption_label: "text-sm font-medium",
         button_previous:
           "size-9 inline-flex items-center justify-center rounded-md hover:bg-surface-muted [&_svg]:size-4",
         button_next:
           "size-9 inline-flex items-center justify-center rounded-md hover:bg-surface-muted [&_svg]:size-4",
-        month_grid: "w-full border-collapse",
+        month_grid: "col-span-3 w-full border-collapse",
         weekdays: "flex",
         weekday: "text-muted-foreground w-9 text-xs font-normal",
         week: "flex w-full mt-1",

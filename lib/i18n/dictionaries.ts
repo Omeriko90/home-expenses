@@ -184,6 +184,11 @@ const he = {
       empty: "אין הוצאות לתקופה זו",
       deleteConfirm: "למחוק את ההוצאה?",
       bulkDeleteConfirm: "למחוק את ההוצאות שנבחרו?",
+      bulkEdit: "עריכת ההוצאות שנבחרו",
+      bulkEditField: "מה לעדכן",
+      bulkEditApplied: "{n} הוצאות עודכנו",
+      bulkMovedTo: "ההוצאות הועברו אל {month} {year}",
+      importedInto: "נוסף אל: {months}",
       count: "תנועות",
     },
     investments: {
@@ -426,6 +431,13 @@ const he = {
         "קיבלת הזמנה להצטרף אל {household}. נשמח שתהיו חלק — כל מה שצריך הוא ללחוץ על הקישור:",
       noMembers: "בינתיים רק את/ה כאן — הזמינו את המשפחה!",
       noPendingInvites: "אין הזמנות שמחכות כרגע",
+      debitDay: "יום החיוב של כרטיס האשראי",
+      debitDayHint:
+        "החודש מתחיל ביום החיוב — ביום חיוב 10, ״נובמבר״ נמשך מ־10/11 עד 9/12",
+      debitDayOf: "{d} בחודש",
+      debitDayConfirmTitle: "לשנות את יום החיוב?",
+      debitDayConfirm:
+        "הוצאות שיובאו מקבצים ישויכו מחדש לחודשי החיוב לפי היום החדש.",
     },
     invite: {
       title: "ברוכים הבאים הביתה",
@@ -629,6 +641,11 @@ const en: Dictionary = {
       empty: "No expenses for this period",
       deleteConfirm: "Delete this expense?",
       bulkDeleteConfirm: "Delete the selected expenses?",
+      bulkEdit: "Edit selected expenses",
+      bulkEditField: "What to update",
+      bulkEditApplied: "{n} expenses updated",
+      bulkMovedTo: "Moved to {month} {year}",
+      importedInto: "Added to: {months}",
       count: "transactions",
     },
     investments: {
@@ -871,6 +888,13 @@ const en: Dictionary = {
         "You've been invited to join {household}. We'd love to have you — just follow the link:",
       noMembers: "It's just you here for now — invite the family!",
       noPendingInvites: "No invites waiting right now",
+      debitDay: "Credit-card debit day",
+      debitDayHint:
+        "The month starts on the debit day — with day 10, November runs 10/11 through 9/12",
+      debitDayOf: "{d} of the month",
+      debitDayConfirmTitle: "Change the debit day?",
+      debitDayConfirm:
+        "Expenses imported from files will be re-assigned to billing months based on the new day.",
     },
     invite: {
       title: "Welcome home",

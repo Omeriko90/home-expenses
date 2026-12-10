@@ -4,12 +4,16 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
+import { billingPeriod } from "@/lib/billing";
+import { getDebitDay } from "@/lib/household";
 import {
   transactionSchema,
+  bulkTransactionPatchSchema,
   type TransactionInput,
+  type BulkTransactionPatch,
 } from "@/lib/schemas/transactions";
 
-export type { TransactionInput };
+export type { TransactionInput, BulkTransactionPatch };
 
 // The category FK is not household-scoped at the DB level — verify ownership
 // before writing, as in upsertBudget.
@@ -29,6 +33,7 @@ export async function createTransaction(input: TransactionInput) {
   const data = transactionSchema.parse(input);
   await assertCategoryInHousehold(data.categoryId, user.householdId);
   const date = new Date(data.date);
+  const debitDay = await getDebitDay(user.householdId);
   await prisma.transaction.create({
     data: {
       date,
@@ -37,8 +42,7 @@ export async function createTransaction(input: TransactionInput) {
       categoryId: data.categoryId,
       kind: data.kind,
       note: data.note ?? null,
-      year: date.getUTCFullYear(),
-      month: date.getUTCMonth() + 1,
+      ...billingPeriod(date, debitDay),
       createdByUserId: user.id,
       householdId: user.householdId,
     },
@@ -53,6 +57,7 @@ export async function updateTransaction(id: string, input: TransactionInput) {
   const data = transactionSchema.parse(input);
   await assertCategoryInHousehold(data.categoryId, householdId);
   const date = new Date(data.date);
+  const debitDay = await getDebitDay(householdId);
   await prisma.transaction.update({
     where: { id, householdId },
     data: {
@@ -62,8 +67,7 @@ export async function updateTransaction(id: string, input: TransactionInput) {
       categoryId: data.categoryId,
       kind: data.kind,
       note: data.note ?? null,
-      year: date.getUTCFullYear(),
-      month: date.getUTCMonth() + 1,
+      ...billingPeriod(date, debitDay),
     },
   });
   revalidatePath("/transactions");
@@ -83,8 +87,46 @@ export async function deleteTransactions(ids: string[]) {
   if (ids.length === 0) return { ok: true as const, count: 0 };
   ids.forEach((id) => idSchema.parse(id));
   const { count } = await prisma.transaction.deleteMany({
-    where: { id: { in: ids }, householdId },
+    where: { id: { in: ids }, householdId, portfolioId: null },
   });
   revalidatePath("/transactions");
   return { ok: true as const, count };
+}
+
+export async function updateTransactions(
+  ids: string[],
+  patch: BulkTransactionPatch,
+) {
+  const { householdId } = await requireUser();
+  if (ids.length === 0) return { ok: true as const, count: 0 };
+  ids.forEach((id) => idSchema.parse(id));
+  const data = bulkTransactionPatchSchema.parse(patch);
+
+  if (data.categoryId) {
+    const category = await prisma.category.findFirst({
+      where: { id: data.categoryId, householdId, type: "EXPENSE" },
+      select: { id: true },
+    });
+    if (!category) throw new Error("Category not found");
+  }
+
+  let movedTo: { year: number; month: number } | null = null;
+  let dateFields = {};
+  if (data.date) {
+    const date = new Date(data.date);
+    const debitDay = await getDebitDay(householdId);
+    movedTo = billingPeriod(date, debitDay);
+    dateFields = { date, ...movedTo };
+  }
+
+  const { count } = await prisma.transaction.updateMany({
+    where: { id: { in: ids }, householdId, portfolioId: null },
+    data: {
+      ...(data.categoryId ? { categoryId: data.categoryId } : {}),
+      ...(data.kind ? { kind: data.kind } : {}),
+      ...dateFields,
+    },
+  });
+  revalidatePath("/transactions");
+  return { ok: true as const, count, movedTo };
 }

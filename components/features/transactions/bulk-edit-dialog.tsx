@@ -1,0 +1,139 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { z } from "zod";
+import { useI18n } from "@/lib/i18n/context";
+import { TransactionKinds, type BulkTransactionPatch } from "@/lib/schemas/transactions";
+import type { AutocompleteOption } from "@/components/shared/autocomplete";
+import { FormDialog } from "@/components/ui/form/form-dialog";
+import { SelectField } from "@/components/ui/form/select-field";
+import { DateField } from "@/components/ui/form/date-field";
+import { AutocompleteField } from "@/components/ui/form/autocomplete-field";
+import { Field } from "@/components/shared/field";
+import { Select } from "@/components/ui/select/Select";
+import type { TxCategory } from "./transaction-form";
+
+export const BulkEditFields = {
+  Category: "category",
+  Kind: "kind",
+  Date: "date",
+} as const;
+export type BulkEditField =
+  (typeof BulkEditFields)[keyof typeof BulkEditFields];
+
+export function BulkEditDialog({
+  open,
+  onClose,
+  count,
+  categories,
+  onSubmit,
+  pending,
+}: {
+  open: boolean;
+  onClose: () => void;
+  count: number;
+  categories: TxCategory[];
+  onSubmit: (patch: BulkTransactionPatch) => void;
+  pending: boolean;
+}) {
+  const { t } = useI18n();
+  const [field, setField] = useState<BulkEditField>(BulkEditFields.Category);
+
+  const schema = useMemo(
+    () =>
+      z
+        .object({
+          categoryId: z.string(),
+          kind: z.enum([TransactionKinds.Fixed, TransactionKinds.Variable]),
+          date: z.date().optional(),
+        })
+        .superRefine((values, ctx) => {
+          if (field === BulkEditFields.Category && !values.categoryId) {
+            ctx.addIssue({
+              code: "custom",
+              message: t.errors.required,
+              path: ["categoryId"],
+            });
+          }
+          if (field === BulkEditFields.Date && !values.date) {
+            ctx.addIssue({
+              code: "custom",
+              message: t.errors.required,
+              path: ["date"],
+            });
+          }
+        }),
+    [field, t],
+  );
+
+  const categoryOptions = useMemo<AutocompleteOption[]>(
+    () =>
+      categories
+        .filter((category) => category.type === "EXPENSE" && !category.archived)
+        .map((category) => ({ value: category.id, label: category.name })),
+    [categories],
+  );
+
+  function handleSubmit(values: z.infer<typeof schema>) {
+    if (field === BulkEditFields.Category) {
+      onSubmit({ categoryId: values.categoryId });
+    } else if (field === BulkEditFields.Kind) {
+      onSubmit({ kind: values.kind });
+    } else if (values.date) {
+      onSubmit({ date: values.date.toISOString() });
+    }
+  }
+
+  return (
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title={`${t.transactions.bulkEdit} (${count})`}
+      schema={schema}
+      defaultValues={{
+        categoryId: "",
+        kind: TransactionKinds.Variable,
+        date: undefined,
+      }}
+      onSubmit={handleSubmit}
+      pending={pending}
+    >
+      <Field label={t.transactions.bulkEditField} htmlFor="bulk-edit-field">
+        <Select
+          value={field}
+          onValueChange={(value) => setField(value as BulkEditField)}
+          options={[
+            { value: BulkEditFields.Category, label: t.common.category },
+            { value: BulkEditFields.Kind, label: t.transactions.kind },
+            { value: BulkEditFields.Date, label: t.transactions.date },
+          ]}
+        />
+      </Field>
+      {field === BulkEditFields.Category && (
+        <AutocompleteField
+          name="categoryId"
+          label={t.common.category}
+          options={categoryOptions}
+          placeholder={t.common.category}
+          required
+        />
+      )}
+      {field === BulkEditFields.Kind && (
+        <SelectField
+          name="kind"
+          label={t.transactions.kind}
+          options={[
+            {
+              value: TransactionKinds.Variable,
+              label: t.transactions.variable,
+            },
+            { value: TransactionKinds.Fixed, label: t.transactions.fixed },
+          ]}
+        />
+      )}
+      {field === BulkEditFields.Date && (
+        <DateField name="date" label={t.transactions.date} required />
+      )}
+    </FormDialog>
+  );
+}

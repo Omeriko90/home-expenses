@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { currentBillingMonth } from "@/lib/billing";
 
 /** Distinct years present in the data, plus the current year, newest first. */
 export async function getYears(householdId: string): Promise<number[]> {
@@ -82,12 +83,13 @@ export function resolveMonth(
   monthsWithData: number[],
   year: number,
   requested?: string | string[],
+  debitDay: number = 1,
 ): number {
   const raw = Array.isArray(requested) ? requested[0] : requested;
   const parsed = raw ? Number(raw) : NaN;
   if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 12) return parsed;
-  const now = new Date();
-  if (year === now.getFullYear()) return now.getMonth() + 1; // default: current month
+  const now = currentBillingMonth(debitDay);
+  if (year === now.year) return now.month; // default: current month
   if (monthsWithData.length) return Math.max(...monthsWithData);
   return 12;
 }

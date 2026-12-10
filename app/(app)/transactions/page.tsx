@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 import { resolveYearLoose, resolveMonth } from "@/lib/years";
 import { requireUser } from "@/lib/session";
+import { currentBillingMonth } from "@/lib/billing";
+import { getDebitDay } from "@/lib/household";
 import { TransactionsView } from "@/components/features/transactions/transactions-view";
 
 export default async function TransactionsPage({
@@ -10,7 +12,8 @@ export default async function TransactionsPage({
 }) {
   const sp = await searchParams;
   const { householdId } = await requireUser();
-  const year = resolveYearLoose(sp.year);
+  const debitDay = await getDebitDay(householdId);
+  const year = resolveYearLoose(sp.year, currentBillingMonth(debitDay).year);
 
   const monthsWithData = (
     await prisma.transaction.findMany({
@@ -19,7 +22,7 @@ export default async function TransactionsPage({
       select: { month: true },
     })
   ).map((m) => m.month);
-  const month = resolveMonth(monthsWithData, year, sp.month);
+  const month = resolveMonth(monthsWithData, year, sp.month, debitDay);
 
   const [categories, transactions] = await Promise.all([
     prisma.category.findMany({
@@ -56,6 +59,7 @@ export default async function TransactionsPage({
     <TransactionsView
       year={year}
       month={month}
+      debitDay={debitDay}
       categories={cats}
       rows={rows}
     />
