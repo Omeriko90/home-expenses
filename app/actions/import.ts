@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
+import { billingPeriod } from "@/lib/billing";
+import { getDebitDay } from "@/lib/household";
 import {
   parseFile,
   type ColumnMapping,
@@ -65,7 +67,8 @@ export type CommitRow = z.infer<typeof commitRowSchema>;
 export async function commitImport(input: CommitRow[]) {
   const user = await requireUser();
   const rows = z.array(commitRowSchema).parse(input);
-  if (rows.length === 0) return { created: 0 };
+  if (rows.length === 0)
+    return { created: 0, months: [] as { year: number; month: number }[] };
 
   // The category FK is not household-scoped at the DB level — verify every
   // referenced category belongs to the household before writing.
@@ -75,9 +78,13 @@ export async function commitImport(input: CommitRow[]) {
   });
   if (owned !== categoryIds.length) throw new Error("Category not found");
 
+  const debitDay = await getDebitDay(user.householdId);
+  const periods = new Map<string, { year: number; month: number }>();
   await prisma.transaction.createMany({
     data: rows.map((r) => {
       const date = new Date(r.date);
+      const period = billingPeriod(date, debitDay);
+      periods.set(`${period.year}-${period.month}`, period);
       return {
         date,
         businessName: r.businessName,
@@ -86,8 +93,7 @@ export async function commitImport(input: CommitRow[]) {
         amount: r.amount,
         categoryId: r.categoryId,
         kind: r.kind,
-        year: date.getUTCFullYear(),
-        month: date.getUTCMonth() + 1,
+        ...period,
         createdByUserId: user.id,
         householdId: user.householdId,
       };
@@ -116,5 +122,10 @@ export async function commitImport(input: CommitRow[]) {
 
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
-  return { created: rows.length };
+  return {
+    created: rows.length,
+    months: [...periods.values()].sort(
+      (a, b) => a.year - b.year || a.month - b.month,
+    ),
+  };
 }

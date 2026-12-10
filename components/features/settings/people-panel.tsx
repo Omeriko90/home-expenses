@@ -26,6 +26,7 @@ import { IconButton } from "@/components/shared/icon-button";
 import { RowActions } from "@/components/shared/row-actions";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InviteForm } from "./invite-form";
+import { DebitDayCard } from "./debit-day-card";
 import type { SettingsUser } from "./settings-view";
 
 export type Member = {
@@ -46,11 +47,13 @@ export type Invitation = {
 export function PeoplePanel({
   currentUser,
   householdName,
+  debitDay,
   members,
   invitations,
 }: {
   currentUser: SettingsUser;
   householdName: string;
+  debitDay: number;
   members: Member[];
   invitations: Invitation[];
 }) {
@@ -240,6 +243,8 @@ export function PeoplePanel({
           )}
         </CardContent>
       </Card>
+
+      <DebitDayCard debitDay={debitDay} isAdmin={isAdmin} />
 
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">

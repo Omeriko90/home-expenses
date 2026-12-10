@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
+import { billingCycleRange } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/shared/icon-button";
 import {
@@ -15,9 +16,11 @@ import {
 export function MonthYearPicker({
   year,
   month,
+  debitDay = 1,
 }: {
   year: number;
   month: number;
+  debitDay?: number;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -49,6 +52,11 @@ export function MonthYearPicker({
           <span className="tnum">
             {t.months[month - 1]} {year}
           </span>
+          {debitDay !== 1 && (
+            <span className="tnum text-xs text-muted-foreground">
+              {formatCycleRange(year, month, debitDay)}
+            </span>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-72 p-3" align="end">
@@ -94,4 +102,15 @@ export function MonthYearPicker({
       </PopoverContent>
     </Popover>
   );
+}
+
+function formatCycleRange(
+  year: number,
+  month: number,
+  debitDay: number,
+): string {
+  const { start, end } = billingCycleRange(year, month, debitDay);
+  const formatDay = (date: Date) =>
+    `${String(date.getUTCDate()).padStart(2, "0")}/${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+  return `${formatDay(start)} – ${formatDay(end)}`;
 }

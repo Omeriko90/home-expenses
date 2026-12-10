@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   MoreHorizontal,
+  Pencil,
   Plus,
   Search,
   SlidersHorizontal,
@@ -12,11 +14,13 @@ import {
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { formatMoney, cn } from "@/lib/utils";
+import type { BulkTransactionPatch } from "@/lib/schemas/transactions";
 import {
   createTransaction,
   updateTransaction,
   deleteTransaction,
   deleteTransactions,
+  updateTransactions,
 } from "@/app/actions/transactions";
 import { EmptyState } from "@/components/shared/empty-state";
 import { MonthYearPicker } from "@/components/shared/month-year-picker";
@@ -42,20 +46,24 @@ import {
   type TxRow,
   type TxCategory,
 } from "./transaction-form";
+import { BulkEditDialog } from "./bulk-edit-dialog";
 import { TransactionFilters, type TxKind } from "./transaction-filters";
 
 export function TransactionsView({
   year,
   month,
+  debitDay,
   categories,
   rows,
 }: {
   year: number;
   month: number;
+  debitDay: number;
   categories: TxCategory[];
   rows: TxRow[];
 }) {
   const { t } = useI18n();
+  const router = useRouter();
   const [categoryIds, setCategoryIds] = React.useState<string[]>([]);
   const [kind, setKind] = React.useState<TxKind>("all");
   const [amountMin, setAmountMin] = React.useState<number | "">("");
@@ -67,6 +75,7 @@ export function TransactionsView({
   const [toDelete, setToDelete] = React.useState<TxRow | null>(null);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [bulkConfirmOpen, setBulkConfirmOpen] = React.useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
 
   const deferredQ = React.useDeferredValue(q);
@@ -157,6 +166,30 @@ export function TransactionsView({
       setBulkConfirmOpen(false);
     });
   }
+  function handleBulkEdit(patch: BulkTransactionPatch) {
+    startTransition(async () => {
+      const res = await updateTransactions(
+        selectedRows.map((row) => row.id),
+        patch,
+      );
+      toast.success(
+        t.transactions.bulkEditApplied.replace("{n}", String(res.count)),
+      );
+      if (
+        res.movedTo &&
+        (res.movedTo.year !== year || res.movedTo.month !== month)
+      ) {
+        toast.info(
+          t.transactions.bulkMovedTo
+            .replace("{month}", t.months[res.movedTo.month - 1])
+            .replace("{year}", String(res.movedTo.year)),
+        );
+      }
+      setSelected(new Set());
+      setBulkEditOpen(false);
+      router.refresh();
+    });
+  }
 
   const allSelected =
     filtered.length > 0 && filtered.every((r) => selected.has(r.id));
@@ -226,7 +259,7 @@ export function TransactionsView({
   return (
     <div className="flex h-[calc(100dvh-7rem-1px)] min-h-0 flex-col gap-3 sm:gap-6">
       <div className="flex items-center justify-between gap-2">
-        <MonthYearPicker year={year} month={month} />
+        <MonthYearPicker year={year} month={month} debitDay={debitDay} />
         <div className="hidden items-center gap-2 sm:flex">
           <Button
             variant="outline"
@@ -344,6 +377,13 @@ export function TransactionsView({
         onClear={() => setSelected(new Set())}
       >
         <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setBulkEditOpen(true)}
+        >
+          <Pencil /> {t.common.edit}
+        </Button>
+        <Button
           variant="danger"
           size="sm"
           onClick={() => setBulkConfirmOpen(true)}
@@ -368,6 +408,7 @@ export function TransactionsView({
           categories={categories}
           year={year}
           month={month}
+          debitDay={debitDay}
         />
       )}
 
@@ -393,6 +434,17 @@ export function TransactionsView({
           )}
           onConfirm={handleBulkDelete}
           loading={pending}
+        />
+      )}
+
+      {bulkEditOpen && (
+        <BulkEditDialog
+          open
+          onClose={() => setBulkEditOpen(false)}
+          count={selectedRows.length}
+          categories={categories}
+          onSubmit={handleBulkEdit}
+          pending={pending}
         />
       )}
     </div>

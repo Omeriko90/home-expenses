@@ -8,7 +8,7 @@ export default async function SettingsPage() {
   const [household, members, invitations] = await Promise.all([
     prisma.household.findUniqueOrThrow({
       where: { id: user.householdId },
-      select: { name: true },
+      select: { name: true, debitDay: true },
     }),
     prisma.user.findMany({
       where: { householdId: user.householdId },
@@ -42,6 +42,7 @@ export default async function SettingsPage() {
         role: user.role,
       }}
       householdName={household.name}
+      debitDay={household.debitDay}
       members={members.map((m) => ({
         id: m.id,
         name: m.name,

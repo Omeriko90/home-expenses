@@ -103,6 +103,38 @@ export async function updateHousehold(name: string) {
   return { ok: true as const };
 }
 
+const debitDaySchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(10),
+  z.literal(15),
+]);
+
+// Re-buckets imported expenses (manual rows keep their period; deposits are
+// calendar-based) into the new billing cycle, atomically with the setting.
+export async function updateDebitDay(day: number) {
+  const admin = await requireAdmin();
+  const debitDay = debitDaySchema.parse(day);
+  const shiftDays = debitDay - 1;
+  await prisma.$transaction([
+    prisma.household.update({
+      where: { id: admin.householdId },
+      data: { debitDay },
+    }),
+    prisma.$executeRaw`
+      UPDATE "Transaction"
+      SET
+        "year" = EXTRACT(YEAR FROM ("date" - make_interval(days => ${shiftDays}::int)))::int,
+        "month" = EXTRACT(MONTH FROM ("date" - make_interval(days => ${shiftDays}::int)))::int
+      WHERE "householdId" = ${admin.householdId}
+        AND "portfolioId" IS NULL
+        AND "rawBusinessName" IS NOT NULL
+    `,
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
 // ------------------------------------------------------------------ //
 // Invitations
 // ------------------------------------------------------------------ //

@@ -1,6 +1,7 @@
 import type { PortfolioGroup } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { yoyPercent } from "@/lib/utils";
+import { currentBillingMonth } from "@/lib/billing";
 
 export type PortfolioSummary = {
   id: string;
@@ -146,10 +147,11 @@ export type BudgetActuals = {
 export async function getBudgetActuals(
   year: number,
   householdId: string,
+  debitDay: number = 1,
 ): Promise<BudgetActuals> {
-  const now = new Date();
-  const isCurrentYear = year === now.getFullYear();
-  const month = now.getMonth() + 1;
+  const now = currentBillingMonth(debitDay);
+  const isCurrentYear = year === now.year;
+  const month = now.month;
 
   const grouped = await prisma.transaction.groupBy({
     by: ["categoryId"],

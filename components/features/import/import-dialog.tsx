@@ -176,6 +176,16 @@ export function ImportDialog({
     startCommit(async () => {
       const res = await commitImport(payload);
       toast.success(t.import.imported.replace("{n}", String(res.created)));
+      if (res.months.length > 0) {
+        toast.info(
+          t.transactions.importedInto.replace(
+            "{months}",
+            res.months
+              .map((period) => `${t.months[period.month - 1]} ${period.year}`)
+              .join(", "),
+          ),
+        );
+      }
       onClose();
       router.refresh();
     });

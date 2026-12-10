@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getDictionary } from "@/lib/i18n/server";
 import { getPlanningYear, getYears, resolveYear, withYear } from "@/lib/years";
 import { getBudgetActuals } from "@/lib/summary";
+import { getDebitDay } from "@/lib/household";
 import { requireUser } from "@/lib/session";
 import { BudgetEditor } from "@/components/features/budgets/budget-editor";
 
@@ -23,7 +24,9 @@ export default async function BudgetsPage({
       orderBy: { name: "asc" },
     }),
     prisma.budget.findMany({ where: { year, category: { householdId } } }),
-    getBudgetActuals(year, householdId),
+    getDebitDay(householdId).then((debitDay) =>
+      getBudgetActuals(year, householdId, debitDay),
+    ),
   ]);
 
   const budgetByCat = new Map(

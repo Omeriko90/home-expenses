@@ -20,6 +20,18 @@ export const transactionSchema = z.object({
 
 export type TransactionInput = z.infer<typeof transactionSchema>;
 
+export const bulkTransactionPatchSchema = z
+  .object({
+    categoryId: z.string().min(1).optional(),
+    kind: z
+      .enum([TransactionKinds.Fixed, TransactionKinds.Variable])
+      .optional(),
+    date: z.string().min(1).optional(),
+  })
+  .refine((p) => p.categoryId || p.kind || p.date);
+
+export type BulkTransactionPatch = z.infer<typeof bulkTransactionPatchSchema>;
+
 export function createTransactionFormSchema(t?: Dictionary) {
   return transactionSchema.omit({ date: true, amount: true, note: true }).extend({
     date: z.date(t?.errors.required),
