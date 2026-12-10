@@ -3,14 +3,13 @@
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { useI18n } from "@/lib/i18n/context";
+import { toUtcDateIso } from "@/lib/billing";
 import { TransactionKinds, type BulkTransactionPatch } from "@/lib/schemas/transactions";
 import type { AutocompleteOption } from "@/components/shared/autocomplete";
 import { FormDialog } from "@/components/ui/form/form-dialog";
 import { SelectField } from "@/components/ui/form/select-field";
 import { DateField } from "@/components/ui/form/date-field";
 import { AutocompleteField } from "@/components/ui/form/autocomplete-field";
-import { Field } from "@/components/shared/field";
-import { Select } from "@/components/ui/select/Select";
 import type { TxCategory } from "./transaction-form";
 
 export const BulkEditFields = {
@@ -43,6 +42,11 @@ export function BulkEditDialog({
     () =>
       z
         .object({
+          field: z.enum([
+            BulkEditFields.Category,
+            BulkEditFields.Kind,
+            BulkEditFields.Date,
+          ]),
           categoryId: z.string(),
           kind: z.enum([TransactionKinds.Fixed, TransactionKinds.Variable]),
           date: z.date().optional(),
@@ -80,7 +84,7 @@ export function BulkEditDialog({
     } else if (field === BulkEditFields.Kind) {
       onSubmit({ kind: values.kind });
     } else if (values.date) {
-      onSubmit({ date: values.date.toISOString() });
+      onSubmit({ date: toUtcDateIso(values.date) });
     }
   }
 
@@ -91,6 +95,7 @@ export function BulkEditDialog({
       title={`${t.transactions.bulkEdit} (${count})`}
       schema={schema}
       defaultValues={{
+        field: BulkEditFields.Category,
         categoryId: "",
         kind: TransactionKinds.Variable,
         date: undefined,
@@ -98,17 +103,16 @@ export function BulkEditDialog({
       onSubmit={handleSubmit}
       pending={pending}
     >
-      <Field label={t.transactions.bulkEditField} htmlFor="bulk-edit-field">
-        <Select
-          value={field}
-          onValueChange={(value) => setField(value as BulkEditField)}
-          options={[
-            { value: BulkEditFields.Category, label: t.common.category },
-            { value: BulkEditFields.Kind, label: t.transactions.kind },
-            { value: BulkEditFields.Date, label: t.transactions.date },
-          ]}
-        />
-      </Field>
+      <SelectField
+        name="field"
+        label={t.transactions.bulkEditField}
+        options={[
+          { value: BulkEditFields.Category, label: t.common.category },
+          { value: BulkEditFields.Kind, label: t.transactions.kind },
+          { value: BulkEditFields.Date, label: t.transactions.date },
+        ]}
+        onValueChange={(value) => setField(value as BulkEditField)}
+      />
       {field === BulkEditFields.Category && (
         <AutocompleteField
           name="categoryId"

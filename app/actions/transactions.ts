@@ -31,9 +31,12 @@ async function assertCategoryInHousehold(
 export async function createTransaction(input: TransactionInput) {
   const user = await requireUser();
   const data = transactionSchema.parse(input);
-  await assertCategoryInHousehold(data.categoryId, user.householdId);
+  const [, debitDay] = await Promise.all([
+    assertCategoryInHousehold(data.categoryId, user.householdId),
+    getDebitDay(user.householdId),
+  ]);
   const date = new Date(data.date);
-  const debitDay = await getDebitDay(user.householdId);
+  const movedTo = billingPeriod(date, debitDay);
   await prisma.transaction.create({
     data: {
       date,
@@ -42,24 +45,27 @@ export async function createTransaction(input: TransactionInput) {
       categoryId: data.categoryId,
       kind: data.kind,
       note: data.note ?? null,
-      ...billingPeriod(date, debitDay),
+      ...movedTo,
       createdByUserId: user.id,
       householdId: user.householdId,
     },
   });
   revalidatePath("/transactions");
-  return { ok: true as const };
+  return { ok: true as const, movedTo };
 }
 
 export async function updateTransaction(id: string, input: TransactionInput) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
   const data = transactionSchema.parse(input);
-  await assertCategoryInHousehold(data.categoryId, householdId);
+  const [, debitDay] = await Promise.all([
+    assertCategoryInHousehold(data.categoryId, householdId),
+    getDebitDay(householdId),
+  ]);
   const date = new Date(data.date);
-  const debitDay = await getDebitDay(householdId);
+  const movedTo = billingPeriod(date, debitDay);
   await prisma.transaction.update({
-    where: { id, householdId },
+    where: { id, householdId, portfolioId: null },
     data: {
       date,
       businessName: data.businessName,
@@ -67,17 +73,19 @@ export async function updateTransaction(id: string, input: TransactionInput) {
       categoryId: data.categoryId,
       kind: data.kind,
       note: data.note ?? null,
-      ...billingPeriod(date, debitDay),
+      ...movedTo,
     },
   });
   revalidatePath("/transactions");
-  return { ok: true as const };
+  return { ok: true as const, movedTo };
 }
 
 export async function deleteTransaction(id: string) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
-  await prisma.transaction.delete({ where: { id, householdId } });
+  await prisma.transaction.delete({
+    where: { id, householdId, portfolioId: null },
+  });
   revalidatePath("/transactions");
   return { ok: true as const };
 }
@@ -102,29 +110,28 @@ export async function updateTransactions(
   ids.forEach((id) => idSchema.parse(id));
   const data = bulkTransactionPatchSchema.parse(patch);
 
-  if (data.categoryId) {
-    const category = await prisma.category.findFirst({
-      where: { id: data.categoryId, householdId, type: "EXPENSE" },
-      select: { id: true },
-    });
-    if (!category) throw new Error("Category not found");
-  }
+  const [category, debitDay] = await Promise.all([
+    data.categoryId
+      ? prisma.category.findFirst({
+          where: { id: data.categoryId, householdId, type: "EXPENSE" },
+          select: { id: true },
+        })
+      : null,
+    data.date ? getDebitDay(householdId) : null,
+  ]);
+  if (data.categoryId && !category) throw new Error("Category not found");
 
-  let movedTo: { year: number; month: number } | null = null;
-  let dateFields = {};
-  if (data.date) {
-    const date = new Date(data.date);
-    const debitDay = await getDebitDay(householdId);
-    movedTo = billingPeriod(date, debitDay);
-    dateFields = { date, ...movedTo };
-  }
+  const movedTo =
+    data.date && debitDay !== null
+      ? billingPeriod(new Date(data.date), debitDay)
+      : null;
 
   const { count } = await prisma.transaction.updateMany({
     where: { id: { in: ids }, householdId, portfolioId: null },
     data: {
       ...(data.categoryId ? { categoryId: data.categoryId } : {}),
       ...(data.kind ? { kind: data.kind } : {}),
-      ...dateFields,
+      ...(data.date && movedTo ? { date: new Date(data.date), ...movedTo } : {}),
     },
   });
   revalidatePath("/transactions");

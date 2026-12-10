@@ -398,11 +398,22 @@ export function TransactionsView({
         <TransactionForm
           open
           title={editing ? t.transactions.edit : t.transactions.add}
-          onSubmit={(input, editingId) =>
-            editingId
-              ? updateTransaction(editingId, input)
-              : createTransaction(input)
-          }
+          onSubmit={async (input, editingId) => {
+            const res = editingId
+              ? await updateTransaction(editingId, input)
+              : await createTransaction(input);
+            if (
+              res.movedTo &&
+              (res.movedTo.year !== year || res.movedTo.month !== month)
+            ) {
+              toast.info(
+                t.transactions.movedTo
+                  .replace("{month}", t.months[res.movedTo.month - 1])
+                  .replace("{year}", String(res.movedTo.year)),
+              );
+            }
+            return res;
+          }}
           onClose={() => setFormOpen(false)}
           editing={editing}
           categories={categories}

@@ -17,7 +17,7 @@ export default async function TransactionsPage({
 
   const monthsWithData = (
     await prisma.transaction.findMany({
-      where: { year, householdId },
+      where: { year, householdId, portfolioId: null },
       distinct: ["month"],
       select: { month: true },
     })
@@ -30,7 +30,7 @@ export default async function TransactionsPage({
       orderBy: [{ archived: "asc" }, { name: "asc" }],
     }),
     prisma.transaction.findMany({
-      where: { year, month, householdId },
+      where: { year, month, householdId, portfolioId: null },
       orderBy: { date: "desc" },
       include: { category: { select: { name: true } } },
     }),

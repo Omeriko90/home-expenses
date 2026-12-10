@@ -11,6 +11,7 @@ import { sendInviteEmail } from "@/lib/email";
 import { generateToken, hashToken } from "@/lib/tokens";
 import { idSchema } from "@/lib/validate";
 import { isRateLimited, recordAttempt, clearAttempts } from "@/lib/rate-limit";
+import { DEBIT_DAYS } from "@/lib/billing";
 import { LOCALE_COOKIE } from "@/lib/i18n/server";
 import { dictionaries, LOCALES, type Locale } from "@/lib/i18n/dictionaries";
 import {
@@ -103,15 +104,8 @@ export async function updateHousehold(name: string) {
   return { ok: true as const };
 }
 
-const debitDaySchema = z.union([
-  z.literal(1),
-  z.literal(2),
-  z.literal(10),
-  z.literal(15),
-]);
+const debitDaySchema = z.literal([...DEBIT_DAYS]);
 
-// Re-buckets imported expenses (manual rows keep their period; deposits are
-// calendar-based) into the new billing cycle, atomically with the setting.
 export async function updateDebitDay(day: number) {
   const admin = await requireAdmin();
   const debitDay = debitDaySchema.parse(day);
