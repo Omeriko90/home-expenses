@@ -1,4 +1,6 @@
 import { getYears, resolveYear } from "@/lib/years";
+import { currentBillingMonth } from "@/lib/billing";
+import { getDebitDay } from "@/lib/household";
 import { getYearIncome } from "@/lib/income";
 import {
   getCategorySpend,
@@ -16,8 +18,11 @@ export default async function DashboardPage({
 }) {
   const sp = await searchParams;
   const { householdId } = await requireUser();
-  const years = await getYears(householdId);
-  const year = resolveYear(years, sp.year);
+  const [years, debitDay] = await Promise.all([
+    getYears(householdId),
+    getDebitDay(householdId),
+  ]);
+  const year = resolveYear(years, sp.year, currentBillingMonth(debitDay).year);
 
   const [spend, monthly, portfolios, goalStats, yearIncome] =
     await Promise.all([

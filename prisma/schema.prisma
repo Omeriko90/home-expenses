@@ -68,7 +68,7 @@ enum IncomeEntryKind {
 model Household {
   id        String   @id @default(cuid())
   name      String
-  debitDay  Int      @default(1) // credit-card billing cycle start: 1 | 2 | 10 | 15
+  debitDay  Int      @default(1)
   createdAt DateTime @default(now())
 
   users            User[]

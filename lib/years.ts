@@ -55,13 +55,13 @@ export function withYear(years: number[], extra: number | null): number[] {
 export function resolveYear(
   years: number[],
   requested?: string | string[],
+  currentYear: number = new Date().getFullYear(),
 ): number {
   const raw = Array.isArray(requested) ? requested[0] : requested;
   const parsed = raw ? Number(raw) : NaN;
   if (!Number.isNaN(parsed) && years.includes(parsed)) return parsed;
-  const current = new Date().getFullYear();
-  if (years.includes(current)) return current;
-  return years[0] ?? current;
+  if (years.includes(currentYear)) return currentYear;
+  return years[0] ?? currentYear;
 }
 
 /** Resolve a year from the URL, accepting any sane value (free navigation). */

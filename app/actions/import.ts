@@ -73,12 +73,13 @@ export async function commitImport(input: CommitRow[]) {
   // The category FK is not household-scoped at the DB level — verify every
   // referenced category belongs to the household before writing.
   const categoryIds = [...new Set(rows.map((r) => r.categoryId))];
-  const owned = await prisma.category.count({
-    where: { id: { in: categoryIds }, householdId: user.householdId },
-  });
+  const [owned, debitDay] = await Promise.all([
+    prisma.category.count({
+      where: { id: { in: categoryIds }, householdId: user.householdId },
+    }),
+    getDebitDay(user.householdId),
+  ]);
   if (owned !== categoryIds.length) throw new Error("Category not found");
-
-  const debitDay = await getDebitDay(user.householdId);
   const periods = new Map<string, { year: number; month: number }>();
   await prisma.transaction.createMany({
     data: rows.map((r) => {

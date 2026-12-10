@@ -3,6 +3,7 @@
 import { useMemo, useTransition } from "react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
+import { toUtcDateIso } from "@/lib/billing";
 import {
   createTransactionFormSchema,
   TransactionKinds,
@@ -71,7 +72,7 @@ export function TransactionForm({
   function handleSubmit(values: TransactionFormValues) {
     startTransition(async () => {
       const input = {
-        date: values.date.toISOString(),
+        date: toUtcDateIso(values.date),
         businessName: values.businessName,
         amount: values.amount,
         categoryId: values.categoryId,
