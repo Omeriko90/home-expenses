@@ -112,6 +112,21 @@ export function TransactionForm({
     return opts;
   }, [categories, editing, t]);
 
+  const loanOptions = useMemo(() => {
+    const opts = loans.map((loan) => ({ value: loan.id, label: loan.name }));
+    if (
+      editing?.loanId &&
+      !loans.some((loan) => loan.id === editing.loanId)
+    ) {
+      opts.push({
+        value: editing.loanId,
+        label: `${editing.loanName ?? ""} (${t.common.archived})`,
+      });
+    }
+    return opts;
+  }, [loans, editing, t]);
+  const showLoanSelect = loans.length > 0 || Boolean(editing?.loanId);
+
   return (
     <FormDialog
       open={open}
@@ -165,13 +180,13 @@ export function TransactionForm({
           ]}
         />
       )}
-      {!isDeposit && loans.length > 0 && (
+      {!isDeposit && showLoanSelect && (
         <SelectField
           name="loanId"
           label={t.transactions.loan}
           options={[
             { value: "", label: t.transactions.noLoan },
-            ...loans.map((loan) => ({ value: loan.id, label: loan.name })),
+            ...loanOptions,
           ]}
         />
       )}
