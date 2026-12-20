@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
-import { formatMoney, cn } from "@/lib/utils";
+import { formatMoney, cn, normalizeBusinessName } from "@/lib/utils";
+import { MatchTypes } from "@/lib/schemas/loans";
 import {
   parseImport,
   commitImport,
@@ -37,11 +38,10 @@ type ReviewRow = {
   fileCategory: string | null;
   categoryId: string | null;
   kind: "FIXED" | "VARIABLE";
+  loanId: string | null;
 };
 
-function normalizeBiz(s: string): string {
-  return s.replace(/["'״׳,]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-}
+const NO_LOAN_OPTION = "none";
 function parseAmount(v: unknown): number | null {
   if (typeof v === "number") return v;
   if (typeof v === "string") {
@@ -69,7 +69,7 @@ function suggestFor(
   business: string,
   fileCat: string | null,
 ): string | null {
-  const key = normalizeBiz(business);
+  const key = normalizeBusinessName(business);
   const exact = res.mappings.find((m) => m.pattern === key);
   if (exact) return exact.categoryId;
   const contains = res.mappings.find(
@@ -78,9 +78,32 @@ function suggestFor(
   if (contains) return contains.categoryId;
   if (fileCat) {
     const c = res.categories.find(
-      (c) => normalizeBiz(c.name) === normalizeBiz(fileCat),
+      (c) => normalizeBusinessName(c.name) === normalizeBusinessName(fileCat),
     );
     if (c) return c.id;
+  }
+  return null;
+}
+function suggestLoanFor(
+  res: ParseResult,
+  business: string,
+  amount: number,
+): string | null {
+  const normalized = normalizeBusinessName(business);
+  for (const loan of res.activeLoans) {
+    const pattern = normalizeBusinessName(loan.matchPattern ?? "");
+    if (!pattern) continue;
+    const patternHit =
+      loan.matchType === MatchTypes.Exact
+        ? normalized === pattern
+        : normalized.includes(pattern);
+    if (!patternHit) continue;
+    if (
+      loan.matchAmount !== null &&
+      Math.abs(amount - loan.matchAmount) >= 0.005
+    )
+      continue;
+    return loan.id;
   }
   return null;
 }
@@ -126,6 +149,7 @@ export function ImportDialog({
           fileCategory,
           categoryId: suggestFor(res, business, fileCategory),
           kind: "VARIABLE",
+          loanId: suggestLoanFor(res, business, amount),
         });
       });
       setRows(out);
@@ -172,6 +196,7 @@ export function ImportDialog({
       categoryId: r.categoryId!,
       kind: r.kind,
       rawFileCategory: r.fileCategory,
+      loanId: r.loanId,
     }));
     startCommit(async () => {
       const res = await commitImport(payload);
@@ -193,6 +218,11 @@ export function ImportDialog({
 
   const catOptions =
     result?.categories.map((c) => ({ value: c.id, label: c.name })) ?? [];
+  const activeLoans = result?.activeLoans ?? [];
+  const loanOptions = [
+    { value: NO_LOAN_OPTION, label: t.transactions.noLoan },
+    ...activeLoans.map((loan) => ({ value: loan.id, label: loan.name })),
+  ];
   const columnOptions =
     result?.headerRow.map((h, i) => ({
       value: String(i),
@@ -279,6 +309,30 @@ export function ImportDialog({
         />
       ),
     },
+    ...(activeLoans.length > 0
+      ? [
+          {
+            header: t.transactions.loan,
+            headClassName: "w-36",
+            cell: (r, idx) => (
+              <Select
+                value={r.loanId ?? NO_LOAN_OPTION}
+                onValueChange={(v) =>
+                  setRows((prev) =>
+                    prev.map((x, i) =>
+                      i === idx
+                        ? { ...x, loanId: v === NO_LOAN_OPTION ? null : v }
+                        : x,
+                    ),
+                  )
+                }
+                className="h-9"
+                options={loanOptions}
+              />
+            ),
+          } satisfies TableColumn<ReviewRow>,
+        ]
+      : []),
     {
       headClassName: "w-12",
       cell: (r) => (
