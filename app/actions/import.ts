@@ -8,12 +8,21 @@ import { idSchema } from "@/lib/validate";
 import { billingPeriod } from "@/lib/billing";
 import { getDebitDay } from "@/lib/household";
 import { normalizeBusinessName } from "@/lib/utils";
+import { LoanStatuses, type MatchTypeValue } from "@/lib/schemas/loans";
 import {
   parseFile,
   type ColumnMapping,
   type Provider,
   type RawGrid,
 } from "@/lib/importers";
+
+export type ImportLoanOption = {
+  id: string;
+  name: string;
+  matchPattern: string | null;
+  matchType: MatchTypeValue | null;
+  matchAmount: number | null;
+};
 
 export type ParseResult = {
   provider: Provider;
@@ -22,6 +31,7 @@ export type ParseResult = {
   mapping: ColumnMapping;
   categories: { id: string; name: string; type: "EXPENSE" | "INVESTMENT" }[];
   mappings: { pattern: string; categoryId: string }[];
+  activeLoans: ImportLoanOption[];
 };
 
 export async function parseImport(formData: FormData): Promise<ParseResult> {
@@ -31,7 +41,7 @@ export async function parseImport(formData: FormData): Promise<ParseResult> {
   const buffer = Buffer.from(await file.arrayBuffer());
   const parsed = parseFile(buffer, file.name);
 
-  const [categories, mappings] = await Promise.all([
+  const [categories, mappings, loans] = await Promise.all([
     prisma.category.findMany({
       where: { archived: false, householdId },
       select: { id: true, name: true, type: true },
@@ -40,6 +50,17 @@ export async function parseImport(formData: FormData): Promise<ParseResult> {
     prisma.businessMapping.findMany({
       where: { householdId },
       select: { pattern: true, categoryId: true },
+    }),
+    prisma.loan.findMany({
+      where: { householdId, status: LoanStatuses.Active },
+      select: {
+        id: true,
+        name: true,
+        matchPattern: true,
+        matchType: true,
+        matchAmount: true,
+      },
+      orderBy: { createdAt: "asc" },
     }),
   ]);
 
@@ -50,6 +71,13 @@ export async function parseImport(formData: FormData): Promise<ParseResult> {
     mapping: parsed.mapping,
     categories,
     mappings,
+    activeLoans: loans.map((loan) => ({
+      id: loan.id,
+      name: loan.name,
+      matchPattern: loan.matchPattern,
+      matchType: loan.matchType,
+      matchAmount: loan.matchAmount === null ? null : Number(loan.matchAmount),
+    })),
   };
 }
 
@@ -61,6 +89,7 @@ const commitRowSchema = z.object({
   categoryId: idSchema,
   kind: z.enum(["FIXED", "VARIABLE"]),
   rawFileCategory: z.string().max(200).nullable(),
+  loanId: idSchema.nullable(),
 });
 
 export type CommitRow = z.infer<typeof commitRowSchema>;
@@ -71,50 +100,25 @@ export async function commitImport(input: CommitRow[]) {
   if (rows.length === 0)
     return { created: 0, months: [] as { year: number; month: number }[] };
 
-  // The category FK is not household-scoped at the DB level — verify every
-  // referenced category belongs to the household before writing.
   const categoryIds = [...new Set(rows.map((r) => r.categoryId))];
-  const [owned, debitDay, loanRules] = await Promise.all([
+  const loanIds = [
+    ...new Set(rows.flatMap((r) => (r.loanId === null ? [] : [r.loanId]))),
+  ];
+  const [owned, debitDay, ownedLoans] = await Promise.all([
     prisma.category.count({
       where: { id: { in: categoryIds }, householdId: user.householdId },
     }),
     getDebitDay(user.householdId),
-    prisma.loan.findMany({
+    prisma.loan.count({
       where: {
+        id: { in: loanIds },
         householdId: user.householdId,
-        status: "ACTIVE",
-        matchPattern: { not: null },
+        status: LoanStatuses.Active,
       },
-      select: {
-        id: true,
-        matchPattern: true,
-        matchType: true,
-        matchAmount: true,
-      },
-      orderBy: { createdAt: "asc" },
     }),
   ]);
   if (owned !== categoryIds.length) throw new Error("Category not found");
-
-  const matchLoanId = (businessName: string, amount: number): string | null => {
-    const normalized = normalizeBusinessName(businessName);
-    for (const rule of loanRules) {
-      const pattern = normalizeBusinessName(rule.matchPattern ?? "");
-      if (!pattern) continue;
-      const patternHit =
-        rule.matchType === "EXACT"
-          ? normalized === pattern
-          : normalized.includes(pattern);
-      if (!patternHit) continue;
-      if (
-        rule.matchAmount !== null &&
-        Math.abs(amount - Number(rule.matchAmount)) >= 0.005
-      )
-        continue;
-      return rule.id;
-    }
-    return null;
-  };
+  if (ownedLoans !== loanIds.length) throw new Error("Loan not found");
 
   const periods = new Map<string, { year: number; month: number }>();
   await prisma.transaction.createMany({
@@ -130,7 +134,7 @@ export async function commitImport(input: CommitRow[]) {
         amount: r.amount,
         categoryId: r.categoryId,
         kind: r.kind,
-        loanId: matchLoanId(r.businessName, r.amount),
+        loanId: r.loanId,
         ...period,
         createdByUserId: user.id,
         householdId: user.householdId,
