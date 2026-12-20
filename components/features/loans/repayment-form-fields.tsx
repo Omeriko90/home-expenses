@@ -61,15 +61,20 @@ export function RepaymentFormFields({
           ? newRemainingPayments
           : null,
     };
-    const otherEvents: RepaymentEventSpec[] = loan.events
-      .filter((event) => event.id !== editing?.id)
-      .map((event) => ({
-        year: event.year,
-        month: event.month,
-        amount: event.amount,
-        strategy: event.strategy,
-        newRemainingPayments: event.newRemainingPayments,
-      }));
+    const existingEvents: RepaymentEventSpec[] = loan.events.map((event) =>
+      event.id === editing?.id
+        ? hypothetical
+        : {
+            year: event.year,
+            month: event.month,
+            amount: event.amount,
+            strategy: event.strategy,
+            newRemainingPayments: event.newRemainingPayments,
+          },
+    );
+    const previewEvents = editing
+      ? existingEvents
+      : [...existingEvents, hypothetical];
     const computation = computeLoan(
       {
         type: loan.type,
@@ -83,7 +88,7 @@ export function RepaymentFormFields({
         termMonths: loan.termMonths,
       },
       loan.pauses,
-      [...otherEvents, hypothetical],
+      previewEvents,
       asOf,
     );
     if (strategy === RepaymentStrategies.ReducePayment) {
@@ -120,6 +125,17 @@ export function RepaymentFormFields({
     locale,
   ]);
 
+  const strategyOptions = [
+    {
+      value: RepaymentStrategies.ShortenTerm,
+      label: t.loans.strategyShorten,
+    },
+    {
+      value: RepaymentStrategies.ReducePayment,
+      label: t.loans.strategyReduce,
+    },
+  ];
+
   return (
     <>
       <MonthYearField name="date" label={t.common.month} />
@@ -127,16 +143,7 @@ export function RepaymentFormFields({
       <SelectField
         name="strategy"
         label={t.loans.strategy}
-        options={[
-          {
-            value: RepaymentStrategies.ShortenTerm,
-            label: t.loans.strategyShorten,
-          },
-          {
-            value: RepaymentStrategies.ReducePayment,
-            label: t.loans.strategyReduce,
-          },
-        ]}
+        options={strategyOptions}
       />
       {showRemainingPayments && (
         <NumberField

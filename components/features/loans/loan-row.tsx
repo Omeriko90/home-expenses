@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu } from "@/components/ui/dropdown-menu/DropdownMenu";
 import { IconButton } from "@/components/shared/icon-button";
 import { ProgressBar } from "@/components/shared/progress-bar";
-import { EditDeleteActions } from "@/components/shared/edit-delete-actions";
+import { LoanSubItem } from "./loan-sub-item";
 import {
   formatMonthKey,
   LoanStatuses,
@@ -48,6 +48,20 @@ function formatTransactionDate(iso: string): string {
   return `${day}/${month}/${date.getUTCFullYear()}`;
 }
 
+type LoanRowItemProps = {
+  loan: LoanRow;
+  onEdit: () => void;
+  onDelete: () => void;
+  onSetStatus: (status: LoanStatusValue) => void;
+  onAddPause: () => void;
+  onEditPause: (pause: PauseRow) => void;
+  onDeletePause: (pause: PauseRow) => void;
+  onAddRepayment: () => void;
+  onEditRepayment: (event: RepaymentRow) => void;
+  onDeleteRepayment: (event: RepaymentRow) => void;
+  onUnlinkTransaction: (transactionId: string) => void;
+};
+
 export function LoanRowItem({
   loan,
   onEdit,
@@ -60,19 +74,7 @@ export function LoanRowItem({
   onEditRepayment,
   onDeleteRepayment,
   onUnlinkTransaction,
-}: {
-  loan: LoanRow;
-  onEdit: () => void;
-  onDelete: () => void;
-  onSetStatus: (status: LoanStatusValue) => void;
-  onAddPause: () => void;
-  onEditPause: (pause: PauseRow) => void;
-  onDeletePause: (pause: PauseRow) => void;
-  onAddRepayment: () => void;
-  onEditRepayment: (event: RepaymentRow) => void;
-  onDeleteRepayment: (event: RepaymentRow) => void;
-  onUnlinkTransaction: (transactionId: string) => void;
-}) {
+}: LoanRowItemProps) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
 
@@ -99,6 +101,40 @@ export function LoanRowItem({
         ? formatMonthKey(computed.payoffMonth.year, computed.payoffMonth.month)
         : t.loans.noPayoff
     }`,
+  ];
+  const menuItems = [
+    {
+      label: t.common.edit,
+      icon: <Pencil className="size-4" />,
+      onSelect: onEdit,
+    },
+    {
+      label: t.loans.addPause,
+      icon: <CirclePause className="size-4" />,
+      onSelect: onAddPause,
+    },
+    {
+      label: t.loans.addRepayment,
+      icon: <HandCoins className="size-4" />,
+      onSelect: onAddRepayment,
+    },
+    {
+      label: t.loans.markPaidOff,
+      icon: <Check className="size-4" />,
+      onSelect: () => onSetStatus(LoanStatuses.PaidOff),
+    },
+    {
+      label: t.loans.closeLoan,
+      icon: <Ban className="size-4" />,
+      onSelect: () => onSetStatus(LoanStatuses.Closed),
+    },
+    { kind: "separator" as const },
+    {
+      label: t.common.delete,
+      icon: <Trash2 className="size-4" />,
+      variant: "danger" as const,
+      onSelect: onDelete,
+    },
   ];
 
   return (
@@ -150,40 +186,7 @@ export function LoanRowItem({
                   <MoreHorizontal />
                 </IconButton>
               }
-              items={[
-                {
-                  label: t.common.edit,
-                  icon: <Pencil className="size-4" />,
-                  onSelect: onEdit,
-                },
-                {
-                  label: t.loans.addPause,
-                  icon: <CirclePause className="size-4" />,
-                  onSelect: onAddPause,
-                },
-                {
-                  label: t.loans.addRepayment,
-                  icon: <HandCoins className="size-4" />,
-                  onSelect: onAddRepayment,
-                },
-                {
-                  label: t.loans.markPaidOff,
-                  icon: <Check className="size-4" />,
-                  onSelect: () => onSetStatus(LoanStatuses.PaidOff),
-                },
-                {
-                  label: t.loans.closeLoan,
-                  icon: <Ban className="size-4" />,
-                  onSelect: () => onSetStatus(LoanStatuses.Closed),
-                },
-                { kind: "separator" },
-                {
-                  label: t.common.delete,
-                  icon: <Trash2 className="size-4" />,
-                  variant: "danger",
-                  onSelect: onDelete,
-                },
-              ]}
+              items={menuItems}
             />
           </span>
           <IconButton label={t.common.more}>
@@ -213,19 +216,16 @@ export function LoanRowItem({
                   {t.loans.pausesTitle}
                 </span>
                 {loan.pauses.map((pause) => (
-                  <div key={pause.id} className="flex items-center gap-2">
-                    <span className="flex-1 text-sm tnum">
-                      {formatMonthKey(pause.startYear, pause.startMonth)}
-                      {" – "}
-                      {pause.endYear !== null && pause.endMonth !== null
+                  <LoanSubItem
+                    key={pause.id}
+                    title={`${formatMonthKey(pause.startYear, pause.startMonth)} – ${
+                      pause.endYear !== null && pause.endMonth !== null
                         ? formatMonthKey(pause.endYear, pause.endMonth)
-                        : t.loans.openEnded}
-                    </span>
-                    <EditDeleteActions
-                      onEdit={() => onEditPause(pause)}
-                      onDelete={() => onDeletePause(pause)}
-                    />
-                  </div>
+                        : t.loans.openEnded
+                    }`}
+                    onEdit={() => onEditPause(pause)}
+                    onDelete={() => onDeletePause(pause)}
+                  />
                 ))}
               </div>
             )}
@@ -236,21 +236,17 @@ export function LoanRowItem({
                   {t.loans.repaymentsTitle}
                 </span>
                 {loan.events.map((event) => (
-                  <div key={event.id} className="flex items-center gap-2">
-                    <span className="flex-1 text-sm tnum">
-                      {formatMonthKey(event.year, event.month)}
-                      {" · "}
-                      {formatMoney(event.amount)}
-                      {" · "}
-                      {event.strategy === RepaymentStrategies.ShortenTerm
+                  <LoanSubItem
+                    key={event.id}
+                    title={formatMonthKey(event.year, event.month)}
+                    meta={`${formatMoney(event.amount)} · ${
+                      event.strategy === RepaymentStrategies.ShortenTerm
                         ? t.loans.strategyShorten
-                        : t.loans.strategyReduce}
-                    </span>
-                    <EditDeleteActions
-                      onEdit={() => onEditRepayment(event)}
-                      onDelete={() => onDeleteRepayment(event)}
-                    />
-                  </div>
+                        : t.loans.strategyReduce
+                    }`}
+                    onEdit={() => onEditRepayment(event)}
+                    onDelete={() => onDeleteRepayment(event)}
+                  />
                 ))}
               </div>
             )}
