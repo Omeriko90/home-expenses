@@ -27,6 +27,12 @@ export const RepaymentStrategies = {
 export type RepaymentStrategyValue =
   (typeof RepaymentStrategies)[keyof typeof RepaymentStrategies];
 
+export const MatchTypes = {
+  Exact: "EXACT",
+  Contains: "CONTAINS",
+} as const;
+export type MatchTypeValue = (typeof MatchTypes)[keyof typeof MatchTypes];
+
 export const LoanTermSelections = {
   Count: "count",
   EndDate: "endDate",
@@ -44,7 +50,7 @@ const strategySchema = z.enum([
   RepaymentStrategies.ShortenTerm,
   RepaymentStrategies.ReducePayment,
 ]);
-const matchTypeSchema = z.enum(["EXACT", "CONTAINS"]);
+const matchTypeSchema = z.enum([MatchTypes.Exact, MatchTypes.Contains]);
 
 export const loanSchema = z
   .object({
