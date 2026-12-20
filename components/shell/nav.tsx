@@ -10,6 +10,7 @@ import {
   Wallet,
   Target,
   CalendarClock,
+  Landmark,
   TrendingUp,
   Settings,
 } from "lucide-react";
@@ -24,6 +25,7 @@ const items = [
   { href: "/budgets", key: "budgets", icon: Wallet },
   { href: "/goals", key: "goals", icon: Target },
   { href: "/planning", key: "planning", icon: CalendarClock },
+  { href: "/loans", key: "loans", icon: Landmark },
   { href: "/investments", key: "investments", icon: TrendingUp },
   { href: "/settings", key: "settings", icon: Settings },
 ] as const;
