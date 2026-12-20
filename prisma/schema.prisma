@@ -164,6 +164,8 @@ model Category {
   type        CategoryType @default(EXPENSE)
   color       String?
   archived    Boolean      @default(false)
+  // System category that holds loan-linked transactions (at most one per household).
+  isLoans     Boolean      @default(false)
   createdAt   DateTime     @default(now())
 
   householdId String
