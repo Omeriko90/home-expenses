@@ -3,6 +3,7 @@ import { resolveYearLoose, resolveMonth } from "@/lib/years";
 import { requireUser } from "@/lib/session";
 import { currentBillingMonth } from "@/lib/billing";
 import { getDebitDay } from "@/lib/household";
+import { LoanStatuses } from "@/lib/schemas/loans";
 import { TransactionsView } from "@/components/features/transactions/transactions-view";
 
 export default async function TransactionsPage({
@@ -38,7 +39,7 @@ export default async function TransactionsPage({
       },
     }),
     prisma.loan.findMany({
-      where: { householdId, status: "ACTIVE" },
+      where: { householdId, status: LoanStatuses.Active },
       select: { id: true, name: true },
       orderBy: { createdAt: "asc" },
     }),
