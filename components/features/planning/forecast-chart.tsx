@@ -23,28 +23,33 @@ import {
 import { formatMonthKey, type MonthKey } from "./types";
 
 const PLANNED_COLOR = CHART_COLORS[0];
+const LOANS_COLOR = CHART_COLORS[1];
 const INCOME_COLOR = CHART_COLORS[3];
 
 export function ForecastChart({
   months,
   baseline,
+  loans,
   planned,
   income,
 }: {
   months: MonthKey[];
   baseline: number[];
+  loans: number[];
   planned: number[];
   income: number[];
 }) {
   const { t } = useI18n();
   const { xAxisReversed, yAxisOrientation } = useChartDirection();
   const hasIncome = income.some((v) => v > 0);
+  const hasLoans = loans.some((v) => v > 0);
   const data = months.map((m, i) => ({
     month: formatMonthKey(m.year, m.month),
     baseline: baseline[i],
+    loans: loans[i],
     planned: planned[i],
     income: income[i],
-    net: income[i] - baseline[i] - planned[i],
+    net: income[i] - baseline[i] - loans[i] - planned[i],
   }));
 
   return (
@@ -71,7 +76,7 @@ export function ForecastChart({
           content={
             <ChartTooltip
               totalLabel={t.common.total}
-              totalKeys={["baseline", "planned"]}
+              totalKeys={["baseline", "loans", "planned"]}
             />
           }
           shared
@@ -90,6 +95,14 @@ export function ForecastChart({
           stackId="spend"
           fill={EXPENSE_COLOR}
         />
+        {hasLoans && (
+          <Bar
+            dataKey="loans"
+            name={t.planning.loansSeries}
+            stackId="spend"
+            fill={LOANS_COLOR}
+          />
+        )}
         <Bar
           dataKey="planned"
           name={t.planning.plannedSpend}
