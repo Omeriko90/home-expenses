@@ -58,6 +58,22 @@ enum PlannedItemStatus {
   CANCELLED
 }
 
+enum LoanType {
+  FIXED
+  AMORTIZED
+}
+
+enum LoanStatus {
+  ACTIVE
+  PAID_OFF
+  CLOSED
+}
+
+enum RepaymentStrategy {
+  SHORTEN_TERM
+  REDUCE_PAYMENT
+}
+
 enum IncomeEntryKind {
   FIXED // amount applies from year/month onward (a raise = a new FIXED row)
   OVERRIDE // replaces the source's amount for exactly year/month
@@ -81,6 +97,7 @@ model Household {
   plannedItems     PlannedItem[]
   incomeSources    IncomeSource[]
   incomeEntries    IncomeEntry[]
+  loans            Loan[]
 }
 
 model User {
@@ -180,6 +197,9 @@ model Transaction {
   portfolioId String?
   portfolio   Portfolio? @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
 
+  loanId String?
+  loan   Loan?   @relation(fields: [loanId], references: [id], onDelete: SetNull)
+
   createdByUserId String?
   createdBy       User?   @relation(fields: [createdByUserId], references: [id])
 
@@ -191,6 +211,78 @@ model Transaction {
   @@index([householdId, year, month])
   @@index([categoryId, year])
   @@index([portfolioId, year])
+  @@index([loanId])
+}
+
+// Household debt. FIXED = known monthly payment, no interest math;
+// AMORTIZED = Spitzer schedule computed from principal/rate/term.
+// "Paused" is derived from LoanPause rows, never stored.
+model Loan {
+  id         String     @id @default(cuid())
+  name       String
+  lender     String?
+  type       LoanType
+  status     LoanStatus @default(ACTIVE)
+  startYear  Int
+  startMonth Int // 1-12, billing-month convention
+
+  // FIXED
+  monthlyPayment Decimal? @db.Decimal(12, 2)
+  totalPayments  Int?
+
+  // AMORTIZED
+  principal     Decimal? @db.Decimal(12, 2)
+  annualRatePct Decimal? @db.Decimal(6, 3)
+  termMonths    Int?
+
+  // Import auto-link rule (all null = no rule).
+  matchPattern String?
+  matchType    MappingMatch?
+  matchAmount  Decimal?      @db.Decimal(12, 2)
+
+  note      String?
+  createdAt DateTime @default(now())
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  pauses       LoanPause[]
+  events       LoanRepaymentEvent[]
+  transactions Transaction[]
+
+  @@unique([householdId, name])
+  @@index([householdId, status])
+}
+
+model LoanPause {
+  id         String   @id @default(cuid())
+  startYear  Int
+  startMonth Int
+  endYear    Int? // both null = open-ended
+  endMonth   Int?
+  createdAt  DateTime @default(now())
+
+  loanId String
+  loan   Loan   @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@index([loanId])
+}
+
+model LoanRepaymentEvent {
+  id       String            @id @default(cuid())
+  year     Int
+  month    Int
+  amount   Decimal           @db.Decimal(12, 2)
+  strategy RepaymentStrategy
+  // FIXED + SHORTEN_TERM: explicit remaining-payment count override.
+  newRemainingPayments Int?
+  note                 String?
+  createdAt            DateTime @default(now())
+
+  loanId String
+  loan   Loan   @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@index([loanId])
 }
 
 // Learned business -> category mappings (the import "learner").
