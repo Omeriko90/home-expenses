@@ -56,7 +56,6 @@ export function yoyPercent(current: number, previous: number): number | null {
   return (current - previous) / Math.abs(previous);
 }
 
-/** Normalization shared by the import learner and loan auto-match rules. */
 export function normalizeBusinessName(name: string): string {
   return name
     .replace(/["'״׳,]/g, "")
