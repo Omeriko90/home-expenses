@@ -5,6 +5,13 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
+import { currentBillingMonth } from "@/lib/billing";
+import { getDebitDay } from "@/lib/household";
+import {
+  computeLoan,
+  toLoanSpec,
+  toRepaymentEventSpecs,
+} from "@/lib/loans";
 import {
   loanSchema,
   loanPauseSchema,
@@ -20,15 +27,60 @@ import {
 function revalidateLoanPages() {
   revalidatePath("/loans");
   revalidatePath("/planning");
+  revalidatePath("/transactions");
 }
 
 async function assertLoanInHousehold(loanId: string, householdId: string) {
   const loan = await prisma.loan.findFirst({
     where: { id: loanId, householdId },
-    select: { id: true, type: true },
+    select: { id: true, type: true, startYear: true, startMonth: true },
   });
   if (!loan) throw new Error("Loan not found");
   return loan;
+}
+
+function assertEventWithinLoan(
+  input: RepaymentEventInput,
+  loan: { type: string; startYear: number; startMonth: number },
+) {
+  if (loan.type !== LoanTypes.Fixed && input.newRemainingPayments != null)
+    throw new Error("Remaining payments override is only for fixed loans");
+  if (
+    input.year * 12 + input.month <
+    loan.startYear * 12 + loan.startMonth
+  )
+    throw new Error("Repayment before loan start");
+}
+
+async function syncLoanScheduleStatus(loanId: string, householdId: string) {
+  const [loan, debitDay] = await Promise.all([
+    prisma.loan.findFirst({
+      where: { id: loanId, householdId },
+      include: {
+        pauses: { orderBy: { createdAt: "asc" } },
+        events: { orderBy: { createdAt: "asc" } },
+      },
+    }),
+    getDebitDay(householdId),
+  ]);
+  if (!loan || loan.status === LoanStatuses.Closed) return;
+  const asOf = currentBillingMonth(debitDay);
+  const { payoffMonth } = computeLoan(
+    toLoanSpec(loan),
+    loan.pauses,
+    toRepaymentEventSpecs(loan.events),
+    asOf,
+  );
+  const paidOff =
+    payoffMonth !== null &&
+    payoffMonth.year * 12 + payoffMonth.month <= asOf.year * 12 + asOf.month;
+  const target = paidOff ? LoanStatuses.PaidOff : LoanStatuses.Active;
+  if (loan.status !== target) {
+    await prisma.loan.update({
+      where: { id: loanId },
+      data: { status: target },
+    });
+  }
 }
 
 function mapInputToLoanData(input: LoanInput) {
@@ -38,7 +90,6 @@ function mapInputToLoanData(input: LoanInput) {
     name: input.name,
     lender: input.lender || null,
     type: input.type,
-    status: input.status ?? LoanStatuses.Active,
     startYear: input.startYear,
     startMonth: input.startMonth,
     monthlyPayment: isFixed ? input.monthlyPayment : null,
@@ -57,7 +108,11 @@ export async function createLoan(rawInput: LoanInput) {
   const { householdId } = await requireUser();
   const input = loanSchema.parse(rawInput);
   await prisma.loan.create({
-    data: { ...mapInputToLoanData(input), householdId },
+    data: {
+      ...mapInputToLoanData(input),
+      status: LoanStatuses.Active,
+      householdId,
+    },
   });
   revalidateLoanPages();
   return { ok: true as const };
@@ -82,7 +137,6 @@ export async function deleteLoan(id: string) {
   idSchema.parse(id);
   await prisma.loan.delete({ where: { id, householdId } });
   revalidateLoanPages();
-  revalidatePath("/transactions");
   return { ok: true as const };
 }
 
@@ -118,12 +172,11 @@ export async function updateLoanPause(id: string, rawInput: LoanPauseInput) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
   const input = loanPauseSchema.parse(rawInput);
-  const pause = await prisma.loanPause.findFirst({
+  const { count } = await prisma.loanPause.updateMany({
     where: { id, loan: { householdId } },
-    select: { id: true },
+    data: input,
   });
-  if (!pause) throw new Error("Pause not found");
-  await prisma.loanPause.update({ where: { id }, data: input });
+  if (count === 0) throw new Error("Pause not found");
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -131,12 +184,10 @@ export async function updateLoanPause(id: string, rawInput: LoanPauseInput) {
 export async function deleteLoanPause(id: string) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
-  const pause = await prisma.loanPause.findFirst({
+  const { count } = await prisma.loanPause.deleteMany({
     where: { id, loan: { householdId } },
-    select: { id: true },
   });
-  if (!pause) throw new Error("Pause not found");
-  await prisma.loanPause.delete({ where: { id } });
+  if (count === 0) throw new Error("Pause not found");
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -149,8 +200,7 @@ export async function addRepaymentEvent(
   idSchema.parse(loanId);
   const input = repaymentEventSchema.parse(rawInput);
   const loan = await assertLoanInHousehold(loanId, householdId);
-  if (loan.type !== LoanTypes.Fixed && input.newRemainingPayments != null)
-    throw new Error("newRemainingPayments is only valid for fixed loans");
+  assertEventWithinLoan(input, loan);
   await prisma.loanRepaymentEvent.create({
     data: {
       ...input,
@@ -159,6 +209,7 @@ export async function addRepaymentEvent(
       loanId,
     },
   });
+  await syncLoanScheduleStatus(loanId, householdId);
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -172,11 +223,14 @@ export async function updateRepaymentEvent(
   const input = repaymentEventSchema.parse(rawInput);
   const event = await prisma.loanRepaymentEvent.findFirst({
     where: { id, loan: { householdId } },
-    select: { id: true, loan: { select: { type: true } } },
+    select: {
+      id: true,
+      loanId: true,
+      loan: { select: { type: true, startYear: true, startMonth: true } },
+    },
   });
   if (!event) throw new Error("Repayment not found");
-  if (event.loan.type !== LoanTypes.Fixed && input.newRemainingPayments != null)
-    throw new Error("newRemainingPayments is only valid for fixed loans");
+  assertEventWithinLoan(input, event.loan);
   await prisma.loanRepaymentEvent.update({
     where: { id },
     data: {
@@ -185,6 +239,7 @@ export async function updateRepaymentEvent(
       note: input.note ?? null,
     },
   });
+  await syncLoanScheduleStatus(event.loanId, householdId);
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -194,10 +249,11 @@ export async function deleteRepaymentEvent(id: string) {
   idSchema.parse(id);
   const event = await prisma.loanRepaymentEvent.findFirst({
     where: { id, loan: { householdId } },
-    select: { id: true },
+    select: { id: true, loanId: true },
   });
   if (!event) throw new Error("Repayment not found");
   await prisma.loanRepaymentEvent.delete({ where: { id } });
+  await syncLoanScheduleStatus(event.loanId, householdId);
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -213,10 +269,9 @@ export async function setTransactionsLoan(
     await assertLoanInHousehold(loanId, householdId);
   }
   await prisma.transaction.updateMany({
-    where: { id: { in: ids }, householdId },
+    where: { id: { in: ids }, householdId, portfolioId: null },
     data: { loanId },
   });
   revalidateLoanPages();
-  revalidatePath("/transactions");
   return { ok: true as const };
 }
