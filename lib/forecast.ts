@@ -2,6 +2,11 @@ import { prisma } from "@/lib/db";
 import { getExpectedMonthlyIncome } from "@/lib/income";
 import { currentBillingMonth } from "@/lib/billing";
 import { getDebitDay } from "@/lib/household";
+import {
+  computeLoan,
+  expandLoanImpact,
+  type DerivedLoanStatus,
+} from "@/lib/loans";
 
 export const BASELINE_WINDOW_MONTHS = 6;
 export const VERDICT_FITS_MAX = 0.85;
@@ -60,6 +65,16 @@ export type ForecastItem = PlannedItemSpec & {
   budgetImpact: BudgetImpactMonth[] | null;
 };
 
+export type ForecastLoan = {
+  id: string;
+  name: string;
+  monthlyPayment: number;
+  remainingBalance: number;
+  payoffMonth: MonthKey | null;
+  derivedStatus: DerivedLoanStatus;
+  impact: number[];
+};
+
 export type ForecastData = {
   months: MonthKey[];
   baselineTotal: number[];
@@ -68,6 +83,7 @@ export type ForecastData = {
   income: number[];
   totalBudgetByYear: Record<number, number>;
   items: ForecastItem[];
+  loans: ForecastLoan[];
 };
 
 function toMonthIndex(key: MonthKey): number {
@@ -243,7 +259,7 @@ export async function getForecast(
   const rangeYears = [...new Set(months.map((month) => month.year))];
   const windowMonths = completedWindowMonths(currentMonth);
 
-  const [categories, windowRows, budgets, dbItems] = await Promise.all([
+  const [categories, windowRows, budgets, dbItems, dbLoans] = await Promise.all([
     prisma.category.findMany({
       where: { type: "EXPENSE", householdId },
       select: { id: true, name: true },
@@ -252,6 +268,7 @@ export async function getForecast(
       by: ["categoryId", "year", "month"],
       where: {
         householdId,
+        loanId: null,
         OR: windowMonths.map((month) => ({
           year: month.year,
           month: month.month,
@@ -269,6 +286,11 @@ export async function getForecast(
     prisma.plannedItem.findMany({
       where: { householdId, status: PlannedItemStatuses.Active },
       orderBy: [{ startYear: "asc" }, { startMonth: "asc" }],
+    }),
+    prisma.loan.findMany({
+      where: { householdId, status: "ACTIVE" },
+      include: { pauses: true, events: true },
+      orderBy: { createdAt: "asc" },
     }),
   ]);
 
@@ -325,6 +347,42 @@ export async function getForecast(
     };
   });
 
+  const loans: ForecastLoan[] = dbLoans.map((loan) => {
+    const computation = computeLoan(
+      {
+        type: loan.type,
+        status: loan.status,
+        startYear: loan.startYear,
+        startMonth: loan.startMonth,
+        monthlyPayment:
+          loan.monthlyPayment === null ? null : Number(loan.monthlyPayment),
+        totalPayments: loan.totalPayments,
+        principal: loan.principal === null ? null : Number(loan.principal),
+        annualRatePct:
+          loan.annualRatePct === null ? null : Number(loan.annualRatePct),
+        termMonths: loan.termMonths,
+      },
+      loan.pauses,
+      loan.events.map((event) => ({
+        year: event.year,
+        month: event.month,
+        amount: Number(event.amount),
+        strategy: event.strategy,
+        newRemainingPayments: event.newRemainingPayments,
+      })),
+      currentMonth,
+    );
+    return {
+      id: loan.id,
+      name: loan.name,
+      monthlyPayment: computation.currentMonthlyPayment,
+      remainingBalance: computation.remainingBalance,
+      payoffMonth: computation.payoffMonth,
+      derivedStatus: computation.derivedStatus,
+      impact: expandLoanImpact(computation.schedule, months),
+    };
+  });
+
   return {
     months,
     baselineTotal,
@@ -333,5 +391,6 @@ export async function getForecast(
     income,
     totalBudgetByYear: budgetIndex.totalBudgetByYear,
     items,
+    loans,
   };
 }
