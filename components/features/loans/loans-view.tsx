@@ -216,7 +216,7 @@ export function LoansView({
       )}
 
       {formOpen && (
-        <LoanForm open onClose={() => setFormOpen(false)} editing={editing} />
+        <LoanForm open onClose={() => setFormOpen(false)} loan={editing} />
       )}
       {pauseTarget && (
         <PauseDialog
