@@ -16,18 +16,19 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
+import { PageKey } from "./page-key";
 
 const items = [
-  { href: "/dashboard", key: "dashboard", icon: LayoutDashboard },
-  { href: "/transactions", key: "transactions", icon: Receipt },
-  { href: "/income", key: "income", icon: Banknote },
-  { href: "/categories", key: "categories", icon: Tags },
-  { href: "/budgets", key: "budgets", icon: Wallet },
-  { href: "/goals", key: "goals", icon: Target },
-  { href: "/planning", key: "planning", icon: CalendarClock },
-  { href: "/loans", key: "loans", icon: Landmark },
-  { href: "/investments", key: "investments", icon: TrendingUp },
-  { href: "/settings", key: "settings", icon: Settings },
+  { href: "/dashboard", key: PageKey.Dashboard, icon: LayoutDashboard },
+  { href: "/transactions", key: PageKey.Transactions, icon: Receipt },
+  { href: "/income", key: PageKey.Income, icon: Banknote },
+  { href: "/categories", key: PageKey.Categories, icon: Tags },
+  { href: "/budgets", key: PageKey.Budgets, icon: Wallet },
+  { href: "/goals", key: PageKey.Goals, icon: Target },
+  { href: "/planning", key: PageKey.Planning, icon: CalendarClock },
+  { href: "/loans", key: PageKey.Loans, icon: Landmark },
+  { href: "/investments", key: PageKey.Investments, icon: TrendingUp },
+  { href: "/settings", key: PageKey.Settings, icon: Settings },
 ] as const;
 
 export function Nav({ onNavigate }: { onNavigate?: () => void }) {
