@@ -42,6 +42,7 @@ export function BulkEditDialog({
 }) {
   const { t } = useI18n();
   const [field, setField] = useState<BulkEditField>(BulkEditFields.Category);
+  const [selectedLoanId, setSelectedLoanId] = useState("");
 
   const schema = useMemo(
     () =>
@@ -161,15 +162,23 @@ export function BulkEditDialog({
         <DateField name="date" label={t.transactions.date} required />
       )}
       {field === BulkEditFields.Loan && (
-        <SelectField
-          name="loanId"
-          label={t.transactions.loan}
-          options={[
-            { value: UNLINK_LOAN_OPTION, label: t.transactions.noLoan },
-            ...loans.map((loan) => ({ value: loan.id, label: loan.name })),
-          ]}
-          required
-        />
+        <>
+          <SelectField
+            name="loanId"
+            label={t.transactions.loan}
+            options={[
+              { value: UNLINK_LOAN_OPTION, label: t.transactions.noLoan },
+              ...loans.map((loan) => ({ value: loan.id, label: loan.name })),
+            ]}
+            onValueChange={setSelectedLoanId}
+            required
+          />
+          {selectedLoanId && selectedLoanId !== UNLINK_LOAN_OPTION && (
+            <p className="text-xs text-muted-foreground">
+              {t.transactions.loanCategoryHint}
+            </p>
+          )}
+        </>
       )}
     </FormDialog>
   );

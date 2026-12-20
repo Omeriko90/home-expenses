@@ -183,7 +183,7 @@ export function ImportDialog({
   }
 
   function commit() {
-    const unassigned = rows.filter((r) => !r.categoryId);
+    const unassigned = rows.filter((r) => !r.categoryId && !r.loanId);
     if (unassigned.length > 0) {
       toast.error(t.import.needCategory);
       return;
@@ -193,7 +193,7 @@ export function ImportDialog({
       businessName: r.businessName,
       rawBusinessName: r.businessName,
       amount: r.amount,
-      categoryId: r.categoryId!,
+      categoryId: r.categoryId,
       kind: r.kind,
       rawFileCategory: r.fileCategory,
       loanId: r.loanId,
@@ -228,7 +228,9 @@ export function ImportDialog({
       value: String(i),
       label: h || `#${i + 1}`,
     })) ?? [];
-  const unassignedCount = rows.filter((r) => !r.categoryId).length;
+  const unassignedCount = rows.filter(
+    (r) => !r.categoryId && !r.loanId,
+  ).length;
 
   const previewColumns: TableColumn<ReviewRow>[] = [
     {
@@ -275,18 +277,23 @@ export function ImportDialog({
     {
       header: t.common.category,
       headClassName: "w-52",
-      cell: (r, idx) => (
-        <Autocomplete
-          options={catOptions}
-          value={r.categoryId}
-          onChange={(v) =>
-            setRows((prev) =>
-              prev.map((x, i) => (i === idx ? { ...x, categoryId: v } : x)),
-            )
-          }
-          placeholder={t.import.unassigned}
-        />
-      ),
+      cell: (r, idx) =>
+        r.loanId ? (
+          <span className="text-xs text-muted-foreground">
+            {t.transactions.loanCategoryHint}
+          </span>
+        ) : (
+          <Autocomplete
+            options={catOptions}
+            value={r.categoryId}
+            onChange={(v) =>
+              setRows((prev) =>
+                prev.map((x, i) => (i === idx ? { ...x, categoryId: v } : x)),
+              )
+            }
+            placeholder={t.import.unassigned}
+          />
+        ),
     },
     {
       header: t.transactions.kind,
@@ -463,7 +470,9 @@ export function ImportDialog({
                 variant="ghost"
                 size="sm"
                 onClick={() =>
-                  setRows((prev) => prev.filter((r) => r.categoryId))
+                  setRows((prev) =>
+                    prev.filter((r) => r.categoryId || r.loanId),
+                  )
                 }
               >
                 <Trash2 /> {t.import.clearUnassigned}
@@ -477,7 +486,9 @@ export function ImportDialog({
               rowKey={(r) => r.key}
               containerClassName="max-h-[55dvh] overflow-y-auto"
               headerClassName="sticky top-0 z-10 bg-surface shadow-divider"
-              rowClassName={(r) => cn(!r.categoryId && "bg-warning/5")}
+              rowClassName={(r) =>
+                cn(!r.categoryId && !r.loanId && "bg-warning/5")
+              }
             />
           </div>
         </div>

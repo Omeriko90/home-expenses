@@ -17,7 +17,7 @@ import { MoneyField } from "@/components/ui/form/money-field";
 import { DateField } from "@/components/ui/form/date-field";
 import { MonthDateField } from "@/components/ui/form/month-date-field";
 import { SelectField } from "@/components/ui/form/select-field";
-import { AutocompleteField } from "@/components/ui/form/autocomplete-field";
+import { LoanAwareCategoryField } from "./loan-aware-category-field";
 
 export type TxCategory = {
   id: string;
@@ -160,13 +160,7 @@ export function TransactionForm({
         label={isDeposit ? t.investments.depositSource : t.transactions.business}
         required
       />
-      <AutocompleteField
-        name="categoryId"
-        label={t.common.category}
-        options={options}
-        placeholder={t.common.category}
-        required
-      />
+      <LoanAwareCategoryField options={options} />
       {!isDeposit && (
         <SelectField
           name="kind"

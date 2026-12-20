@@ -193,6 +193,7 @@ const he = {
       count: "תנועות",
       loan: "הלוואה",
       noLoan: "ללא הלוואה",
+      loanCategoryHint: "התנועה תשויך אוטומטית לקטגוריית הלוואות",
     },
     investments: {
       title: "השקעות",
@@ -725,6 +726,7 @@ const en: Dictionary = {
       count: "transactions",
       loan: "Loan",
       noLoan: "No loan",
+      loanCategoryHint: "Automatically assigned to the Loans category",
     },
     investments: {
       title: "Investments",
