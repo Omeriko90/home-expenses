@@ -21,6 +21,8 @@ export const BulkEditFields = {
 export type BulkEditField =
   (typeof BulkEditFields)[keyof typeof BulkEditFields];
 
+const UNLINK_LOAN_OPTION = "none";
+
 export function BulkEditDialog({
   open,
   onClose,
@@ -71,6 +73,13 @@ export function BulkEditDialog({
               path: ["date"],
             });
           }
+          if (field === BulkEditFields.Loan && !values.loanId) {
+            ctx.addIssue({
+              code: "custom",
+              message: t.errors.required,
+              path: ["loanId"],
+            });
+          }
         }),
     [field, t],
   );
@@ -89,7 +98,9 @@ export function BulkEditDialog({
     } else if (field === BulkEditFields.Kind) {
       onSubmit({ kind: values.kind });
     } else if (field === BulkEditFields.Loan) {
-      onSubmit({ loanId: values.loanId || null });
+      onSubmit({
+        loanId: values.loanId === UNLINK_LOAN_OPTION ? null : values.loanId,
+      });
     } else if (values.date) {
       onSubmit({ date: toUtcDateIso(values.date) });
     }
@@ -154,9 +165,10 @@ export function BulkEditDialog({
           name="loanId"
           label={t.transactions.loan}
           options={[
-            { value: "", label: t.transactions.noLoan },
+            { value: UNLINK_LOAN_OPTION, label: t.transactions.noLoan },
             ...loans.map((loan) => ({ value: loan.id, label: loan.name })),
           ]}
+          required
         />
       )}
     </FormDialog>
