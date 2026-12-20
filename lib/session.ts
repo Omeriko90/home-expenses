@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { isSessionExpired } from "@/auth.config";
 import { prisma } from "@/lib/db";
 
 /**
@@ -11,6 +12,7 @@ import { prisma } from "@/lib/db";
 export async function freshSessionUser() {
   const session = await auth();
   if (!session?.user?.id) return null;
+  if (isSessionExpired(session.user.authAt)) return null;
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
