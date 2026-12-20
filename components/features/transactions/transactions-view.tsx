@@ -45,6 +45,7 @@ import {
   TransactionForm,
   type TxRow,
   type TxCategory,
+  type TxLoanOption,
 } from "./transaction-form";
 import { BulkEditDialog } from "./bulk-edit-dialog";
 import { TransactionFilters, type TxKind } from "./transaction-filters";
@@ -55,12 +56,14 @@ export function TransactionsView({
   debitDay,
   categories,
   rows,
+  loans = [],
 }: {
   year: number;
   month: number;
   debitDay: number;
   categories: TxCategory[];
   rows: TxRow[];
+  loans?: TxLoanOption[];
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -226,7 +229,12 @@ export function TransactionsView({
     {
       header: t.transactions.business,
       cellClassName: "font-medium",
-      cell: (r) => r.businessName,
+      cell: (r) => (
+        <span className="inline-flex items-center gap-2">
+          {r.businessName}
+          {r.loanName && <Badge variant="primary">{r.loanName}</Badge>}
+        </span>
+      ),
     },
     { header: t.common.category, cell: (r) => r.categoryName },
     {
@@ -417,6 +425,7 @@ export function TransactionsView({
           onClose={() => setFormOpen(false)}
           editing={editing}
           categories={categories}
+          loans={loans}
           year={year}
           month={month}
           debitDay={debitDay}
@@ -454,6 +463,7 @@ export function TransactionsView({
           onClose={() => setBulkEditOpen(false)}
           count={selectedRows.length}
           categories={categories}
+          loans={loans}
           onSubmit={handleBulkEdit}
           pending={pending}
         />

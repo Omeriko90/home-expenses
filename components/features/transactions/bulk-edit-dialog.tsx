@@ -10,12 +10,13 @@ import { FormDialog } from "@/components/ui/form/form-dialog";
 import { SelectField } from "@/components/ui/form/select-field";
 import { DateField } from "@/components/ui/form/date-field";
 import { AutocompleteField } from "@/components/ui/form/autocomplete-field";
-import type { TxCategory } from "./transaction-form";
+import type { TxCategory, TxLoanOption } from "./transaction-form";
 
 export const BulkEditFields = {
   Category: "category",
   Kind: "kind",
   Date: "date",
+  Loan: "loan",
 } as const;
 export type BulkEditField =
   (typeof BulkEditFields)[keyof typeof BulkEditFields];
@@ -25,6 +26,7 @@ export function BulkEditDialog({
   onClose,
   count,
   categories,
+  loans = [],
   onSubmit,
   pending,
 }: {
@@ -32,6 +34,7 @@ export function BulkEditDialog({
   onClose: () => void;
   count: number;
   categories: TxCategory[];
+  loans?: TxLoanOption[];
   onSubmit: (patch: BulkTransactionPatch) => void;
   pending: boolean;
 }) {
@@ -46,10 +49,12 @@ export function BulkEditDialog({
             BulkEditFields.Category,
             BulkEditFields.Kind,
             BulkEditFields.Date,
+            BulkEditFields.Loan,
           ]),
           categoryId: z.string(),
           kind: z.enum([TransactionKinds.Fixed, TransactionKinds.Variable]),
           date: z.date().optional(),
+          loanId: z.string(),
         })
         .superRefine((values, ctx) => {
           if (field === BulkEditFields.Category && !values.categoryId) {
@@ -83,6 +88,8 @@ export function BulkEditDialog({
       onSubmit({ categoryId: values.categoryId });
     } else if (field === BulkEditFields.Kind) {
       onSubmit({ kind: values.kind });
+    } else if (field === BulkEditFields.Loan) {
+      onSubmit({ loanId: values.loanId || null });
     } else if (values.date) {
       onSubmit({ date: toUtcDateIso(values.date) });
     }
@@ -99,6 +106,7 @@ export function BulkEditDialog({
         categoryId: "",
         kind: TransactionKinds.Variable,
         date: undefined,
+        loanId: "",
       }}
       onSubmit={handleSubmit}
       pending={pending}
@@ -110,6 +118,9 @@ export function BulkEditDialog({
           { value: BulkEditFields.Category, label: t.common.category },
           { value: BulkEditFields.Kind, label: t.transactions.kind },
           { value: BulkEditFields.Date, label: t.transactions.date },
+          ...(loans.length > 0
+            ? [{ value: BulkEditFields.Loan, label: t.transactions.loan }]
+            : []),
         ]}
         onValueChange={(value) => setField(value as BulkEditField)}
       />
@@ -137,6 +148,16 @@ export function BulkEditDialog({
       )}
       {field === BulkEditFields.Date && (
         <DateField name="date" label={t.transactions.date} required />
+      )}
+      {field === BulkEditFields.Loan && (
+        <SelectField
+          name="loanId"
+          label={t.transactions.loan}
+          options={[
+            { value: "", label: t.transactions.noLoan },
+            ...loans.map((loan) => ({ value: loan.id, label: loan.name })),
+          ]}
+        />
       )}
     </FormDialog>
   );
