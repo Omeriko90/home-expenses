@@ -57,11 +57,8 @@ export function PlanningView({
 
   const { months, baselineTotal, income, items, baselineMonthsUsed } = forecast;
   const hasIncome = income.some((amount) => amount > 0);
-  const { planned, totalPlanned, worstMonth, worstMonthSpend } =
+  const { planned, totalPlanned, loansTotal, worstMonth, worstMonthSpend } =
     usePlannedTotals(forecast, excludedIds);
-  const loansTotal = months.map((_, monthIndex) =>
-    forecast.loans.reduce((sum, loan) => sum + loan.impact[monthIndex], 0),
-  );
   const spendWithLoans = baselineTotal.map(
     (amount, monthIndex) => amount + loansTotal[monthIndex],
   );
