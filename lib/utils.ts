@@ -55,3 +55,12 @@ export function yoyPercent(current: number, previous: number): number | null {
   if (previous === 0) return null; // "new" / not comparable
   return (current - previous) / Math.abs(previous);
 }
+
+/** Normalization shared by the import learner and loan auto-match rules. */
+export function normalizeBusinessName(name: string): string {
+  return name
+    .replace(/["'״׳,]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}

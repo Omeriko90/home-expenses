@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
 import { billingPeriod } from "@/lib/billing";
 import { getDebitDay } from "@/lib/household";
+import { normalizeBusinessName } from "@/lib/utils";
 import {
   parseFile,
   type ColumnMapping,
@@ -73,13 +74,48 @@ export async function commitImport(input: CommitRow[]) {
   // The category FK is not household-scoped at the DB level — verify every
   // referenced category belongs to the household before writing.
   const categoryIds = [...new Set(rows.map((r) => r.categoryId))];
-  const [owned, debitDay] = await Promise.all([
+  const [owned, debitDay, loanRules] = await Promise.all([
     prisma.category.count({
       where: { id: { in: categoryIds }, householdId: user.householdId },
     }),
     getDebitDay(user.householdId),
+    prisma.loan.findMany({
+      where: {
+        householdId: user.householdId,
+        status: "ACTIVE",
+        matchPattern: { not: null },
+      },
+      select: {
+        id: true,
+        matchPattern: true,
+        matchType: true,
+        matchAmount: true,
+      },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
   if (owned !== categoryIds.length) throw new Error("Category not found");
+
+  const matchLoanId = (businessName: string, amount: number): string | null => {
+    const normalized = normalizeBusinessName(businessName);
+    for (const rule of loanRules) {
+      const pattern = normalizeBusinessName(rule.matchPattern ?? "");
+      if (!pattern) continue;
+      const patternHit =
+        rule.matchType === "EXACT"
+          ? normalized === pattern
+          : normalized.includes(pattern);
+      if (!patternHit) continue;
+      if (
+        rule.matchAmount !== null &&
+        Math.abs(amount - Number(rule.matchAmount)) >= 0.005
+      )
+        continue;
+      return rule.id;
+    }
+    return null;
+  };
+
   const periods = new Map<string, { year: number; month: number }>();
   await prisma.transaction.createMany({
     data: rows.map((r) => {
@@ -94,6 +130,7 @@ export async function commitImport(input: CommitRow[]) {
         amount: r.amount,
         categoryId: r.categoryId,
         kind: r.kind,
+        loanId: matchLoanId(r.businessName, r.amount),
         ...period,
         createdByUserId: user.id,
         householdId: user.householdId,
@@ -104,11 +141,7 @@ export async function commitImport(input: CommitRow[]) {
   // Learn: upsert a mapping per distinct normalized business -> category.
   const byPattern = new Map<string, string>();
   for (const r of rows) {
-    const key = r.businessName
-      .replace(/["'״׳,]/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .toLowerCase();
+    const key = normalizeBusinessName(r.businessName);
     if (key) byPattern.set(key, r.categoryId);
   }
   for (const [pattern, categoryId] of byPattern) {
