@@ -13,6 +13,7 @@ export function NumberField({
   disabled,
   min,
   max,
+  step,
   className,
   inputClassName,
 }: {
@@ -24,6 +25,7 @@ export function NumberField({
   disabled?: boolean;
   min?: number;
   max?: number;
+  step?: number;
   className?: string;
   inputClassName?: string;
 }) {
@@ -58,6 +60,7 @@ export function NumberField({
             disabled={disabled}
             min={min}
             max={max}
+            step={step}
             aria-invalid={!!fieldState.error}
             className={inputClassName}
           />

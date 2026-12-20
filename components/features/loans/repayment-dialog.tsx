@@ -1,0 +1,83 @@
+"use client";
+
+import { useMemo, useTransition } from "react";
+import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n/context";
+import { addRepaymentEvent, updateRepaymentEvent } from "@/app/actions/loans";
+import {
+  createRepaymentFormSchema,
+  type RepaymentEventInput,
+  type RepaymentFormValues,
+} from "@/lib/schemas/loans";
+import { FormDialog } from "@/components/ui/form/form-dialog";
+import { RepaymentFormFields } from "./repayment-form-fields";
+import {
+  LoanTypes,
+  RepaymentStrategies,
+  type LoanRow,
+  type MonthKey,
+  type RepaymentRow,
+} from "./types";
+
+export function RepaymentDialog({
+  open,
+  onClose,
+  loan,
+  editing,
+  asOf,
+}: {
+  open: boolean;
+  onClose: () => void;
+  loan: LoanRow;
+  editing: RepaymentRow | null;
+  asOf: MonthKey;
+}) {
+  const { t } = useI18n();
+  const [pending, startTransition] = useTransition();
+  const schema = useMemo(() => createRepaymentFormSchema(t), [t]);
+
+  function handleSubmit(values: RepaymentFormValues) {
+    const isShortenFixed =
+      loan.type === LoanTypes.Fixed &&
+      values.strategy === RepaymentStrategies.ShortenTerm;
+    const repaymentInput: RepaymentEventInput = {
+      year: values.date.year,
+      month: values.date.month,
+      amount: values.amount,
+      strategy: values.strategy,
+      newRemainingPayments: isShortenFixed
+        ? (values.newRemainingPayments ?? null)
+        : null,
+      note: values.note.trim() || null,
+    };
+    startTransition(async () => {
+      if (editing) await updateRepaymentEvent(editing.id, repaymentInput);
+      else await addRepaymentEvent(loan.id, repaymentInput);
+      toast.success(t.common.save);
+      onClose();
+    });
+  }
+
+  return (
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title={editing ? t.loans.editRepayment : t.loans.addRepayment}
+      schema={schema}
+      defaultValues={{
+        date: {
+          year: editing?.year ?? asOf.year,
+          month: editing?.month ?? asOf.month,
+        },
+        amount: editing?.amount ?? undefined,
+        strategy: editing?.strategy ?? RepaymentStrategies.ShortenTerm,
+        newRemainingPayments: editing?.newRemainingPayments ?? undefined,
+        note: editing?.note ?? "",
+      }}
+      onSubmit={handleSubmit}
+      pending={pending}
+    >
+      <RepaymentFormFields loan={loan} editing={editing} asOf={asOf} />
+    </FormDialog>
+  );
+}
