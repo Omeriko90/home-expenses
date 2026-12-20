@@ -6,6 +6,8 @@ import { Menu } from "lucide-react";
 import { Nav } from "./nav";
 import { UserCard } from "./user-card";
 import { useI18n } from "@/lib/i18n/context";
+import { PAGE_KEYS, PageKey } from "./page-key";
+import { getPageSubtitle } from "./page-subtitle";
 import { IconButton } from "@/components/shared/icon-button";
 import {
   Sheet,
@@ -15,18 +17,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-
-const PAGE_KEYS = [
-  "dashboard",
-  "transactions",
-  "income",
-  "categories",
-  "budgets",
-  "goals",
-  "planning",
-  "investments",
-  "settings",
-] as const;
 
 export function Topbar({
   userName,
@@ -41,15 +31,11 @@ export function Topbar({
   const side = locale === "he" ? "right" : "left";
 
   const pageKey =
-    PAGE_KEYS.find((k) => pathname === `/${k}` || pathname.startsWith(`/${k}/`)) ??
-    "dashboard";
+    PAGE_KEYS.find(
+      (key) => pathname === `/${key}` || pathname.startsWith(`/${key}/`),
+    ) ?? PageKey.Dashboard;
   const pageTitle = t.nav[pageKey];
-  const pageSubtitle =
-    pageKey === "planning"
-      ? t.planning.subtitle
-      : pageKey === "income"
-        ? t.income.subtitle
-        : undefined;
+  const pageSubtitle = getPageSubtitle(t, pageKey);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border bg-surface/80 px-4 backdrop-blur-md">

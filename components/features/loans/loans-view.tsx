@@ -134,9 +134,9 @@ export function LoansView({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        description={t.loans.subtitle}
         actions={
           <Button
+            className="ms-auto"
             onClick={() => {
               setEditing(null);
               setFormOpen(true);
