@@ -1,14 +1,22 @@
 import type { NextAuthConfig } from "next-auth";
 
+const sessionMaxAgeHours = Number(process.env.SESSION_MAX_AGE_HOURS) || 12;
+export const SESSION_MAX_AGE_MS = sessionMaxAgeHours * 60 * 60 * 1000;
+
+export function isSessionExpired(authAt: number | undefined) {
+  return !authAt || Date.now() - authAt > SESSION_MAX_AGE_MS;
+}
+
 // Edge-safe config (no Node-only deps). Shared by middleware + full auth.
 export const authConfig = {
   pages: {
     signIn: "/login",
   },
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt", maxAge: sessionMaxAgeHours * 60 * 60 },
   callbacks: {
     authorized({ auth, request: { nextUrl } }) {
-      const isLoggedIn = !!auth?.user;
+      const isLoggedIn =
+        !!auth?.user && !isSessionExpired(auth.user.authAt);
       const isAuthPage =
         nextUrl.pathname.startsWith("/login") ||
         nextUrl.pathname.startsWith("/register") ||
