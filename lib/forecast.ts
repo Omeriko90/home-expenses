@@ -147,6 +147,7 @@ type WindowRow = {
   categoryId: string;
   year: number;
   month: number;
+  loanId: string | null;
   _sum: { amount: unknown };
 };
 
@@ -162,12 +163,13 @@ function computeBaseline(
   const monthsWithData = new Set<string>();
   for (const row of windowRows) {
     if (!expenseCategoryIds.has(row.categoryId)) continue;
+    monthsWithData.add(`${row.year}-${row.month}`);
+    if (row.loanId !== null) continue;
     const amount = Number(row._sum.amount ?? 0);
     sumByCategory.set(
       row.categoryId,
       (sumByCategory.get(row.categoryId) ?? 0) + amount,
     );
-    monthsWithData.add(`${row.year}-${row.month}`);
   }
   const baselineMonthsUsed = monthsWithData.size;
   const baselineByCategory: Record<string, number> = {};
@@ -268,10 +270,9 @@ export async function getForecast(
       select: { id: true, name: true },
     }),
     prisma.transaction.groupBy({
-      by: ["categoryId", "year", "month"],
+      by: ["categoryId", "year", "month", "loanId"],
       where: {
         householdId,
-        loanId: null,
         OR: windowMonths.map((month) => ({
           year: month.year,
           month: month.month,
