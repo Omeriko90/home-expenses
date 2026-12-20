@@ -9,15 +9,29 @@ export const TransactionKinds = {
 export type TransactionKind =
   (typeof TransactionKinds)[keyof typeof TransactionKinds];
 
-export const transactionSchema = z.object({
+const transactionBaseSchema = z.object({
   date: z.string().min(1),
   businessName: z.string().min(1).max(200),
   amount: z.number(),
-  categoryId: z.string().min(1),
+  categoryId: z.string(),
   kind: z.enum([TransactionKinds.Fixed, TransactionKinds.Variable]),
   note: z.string().max(500).optional().nullable(),
   loanId: z.string().min(1).optional().nullable(),
 });
+
+function requireCategoryWithoutLoan(
+  values: { categoryId: string; loanId?: string | null },
+  ctx: z.RefinementCtx,
+  message?: string,
+) {
+  if (!values.loanId && !values.categoryId) {
+    ctx.addIssue({ code: "custom", message, path: ["categoryId"] });
+  }
+}
+
+export const transactionSchema = transactionBaseSchema.superRefine(
+  (values, ctx) => requireCategoryWithoutLoan(values, ctx),
+);
 
 export type TransactionInput = z.infer<typeof transactionSchema>;
 
@@ -35,14 +49,18 @@ export const bulkTransactionPatchSchema = z
 export type BulkTransactionPatch = z.infer<typeof bulkTransactionPatchSchema>;
 
 export function createTransactionFormSchema(t?: Dictionary) {
-  return transactionSchema.omit({ date: true, amount: true, note: true }).extend({
-    date: z.date(t?.errors.required),
-    amount: z.number(t?.errors.amountRequired),
-    businessName: z.string().trim().min(1, t?.errors.required).max(200),
-    categoryId: z.string().min(1, t?.errors.required),
-    note: z.string().max(500),
-    loanId: z.string(),
-  });
+  return transactionBaseSchema
+    .omit({ date: true, amount: true, note: true })
+    .extend({
+      date: z.date(t?.errors.required),
+      amount: z.number(t?.errors.amountRequired),
+      businessName: z.string().trim().min(1, t?.errors.required).max(200),
+      note: z.string().max(500),
+      loanId: z.string(),
+    })
+    .superRefine((values, ctx) =>
+      requireCategoryWithoutLoan(values, ctx, t?.errors.required),
+    );
 }
 
 export type TransactionFormValues = z.infer<

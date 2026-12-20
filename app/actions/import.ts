@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
 import { billingPeriod } from "@/lib/billing";
-import { getDebitDay } from "@/lib/household";
+import { getDebitDay, getLoansCategoryId } from "@/lib/household";
 import { normalizeBusinessName } from "@/lib/utils";
 import { LoanStatuses, type MatchTypeValue } from "@/lib/schemas/loans";
 import {
@@ -86,7 +86,7 @@ const commitRowSchema = z.object({
   businessName: z.string().min(1).max(200),
   rawBusinessName: z.string().max(200),
   amount: z.number(),
-  categoryId: idSchema,
+  categoryId: idSchema.nullable(),
   kind: z.enum(["FIXED", "VARIABLE"]),
   rawFileCategory: z.string().max(200).nullable(),
   loanId: idSchema.nullable(),
@@ -100,11 +100,17 @@ export async function commitImport(input: CommitRow[]) {
   if (rows.length === 0)
     return { created: 0, months: [] as { year: number; month: number }[] };
 
-  const categoryIds = [...new Set(rows.map((r) => r.categoryId))];
+  if (rows.some((r) => r.categoryId === null && r.loanId === null))
+    throw new Error("Category required");
+
+  const categoryIds = [
+    ...new Set(rows.flatMap((r) => (r.categoryId === null ? [] : [r.categoryId]))),
+  ];
   const loanIds = [
     ...new Set(rows.flatMap((r) => (r.loanId === null ? [] : [r.loanId]))),
   ];
-  const [owned, debitDay, ownedLoans] = await Promise.all([
+  const hasLoanRows = loanIds.length > 0;
+  const [owned, debitDay, ownedLoans, loansCategoryId] = await Promise.all([
     prisma.category.count({
       where: { id: { in: categoryIds }, householdId: user.householdId },
     }),
@@ -116,6 +122,7 @@ export async function commitImport(input: CommitRow[]) {
         status: LoanStatuses.Active,
       },
     }),
+    hasLoanRows ? getLoansCategoryId(user.householdId) : null,
   ]);
   if (owned !== categoryIds.length) throw new Error("Category not found");
   if (ownedLoans !== loanIds.length) throw new Error("Loan not found");
@@ -126,13 +133,18 @@ export async function commitImport(input: CommitRow[]) {
       const date = new Date(r.date);
       const period = billingPeriod(date, debitDay);
       periods.set(`${period.year}-${period.month}`, period);
+      const categoryId =
+        r.loanId !== null && loansCategoryId !== null
+          ? loansCategoryId
+          : r.categoryId;
+      if (categoryId === null) throw new Error("Category required");
       return {
         date,
         businessName: r.businessName,
         rawBusinessName: r.rawBusinessName,
         rawFileCategory: r.rawFileCategory,
         amount: r.amount,
-        categoryId: r.categoryId,
+        categoryId,
         kind: r.kind,
         loanId: r.loanId,
         ...period,
@@ -145,6 +157,7 @@ export async function commitImport(input: CommitRow[]) {
   // Learn: upsert a mapping per distinct normalized business -> category.
   const byPattern = new Map<string, string>();
   for (const r of rows) {
+    if (r.loanId !== null || r.categoryId === null) continue;
     const key = normalizeBusinessName(r.businessName);
     if (key) byPattern.set(key, r.categoryId);
   }

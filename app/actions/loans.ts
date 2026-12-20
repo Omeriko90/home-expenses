@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
 import { currentBillingMonth } from "@/lib/billing";
-import { getDebitDay } from "@/lib/household";
+import { getDebitDay, getLoansCategoryId } from "@/lib/household";
 import {
   computeLoan,
   toLoanSpec,
@@ -264,13 +264,15 @@ export async function setTransactionsLoan(
 ) {
   const { householdId } = await requireUser();
   const ids = z.array(idSchema).min(1).parse(transactionIds);
+  let categoryPatch: { categoryId: string } | undefined;
   if (loanId !== null) {
     idSchema.parse(loanId);
     await assertLoanInHousehold(loanId, householdId);
+    categoryPatch = { categoryId: await getLoansCategoryId(householdId) };
   }
   await prisma.transaction.updateMany({
     where: { id: { in: ids }, householdId, portfolioId: null },
-    data: { loanId },
+    data: { loanId, ...categoryPatch },
   });
   revalidateLoanPages();
   return { ok: true as const };
