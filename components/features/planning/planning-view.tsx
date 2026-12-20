@@ -59,6 +59,12 @@ export function PlanningView({
   const hasIncome = income.some((amount) => amount > 0);
   const { planned, totalPlanned, worstMonth, worstMonthSpend } =
     usePlannedTotals(forecast, excludedIds);
+  const loansTotal = months.map((_, monthIndex) =>
+    forecast.loans.reduce((sum, loan) => sum + loan.impact[monthIndex], 0),
+  );
+  const spendWithLoans = baselineTotal.map(
+    (amount, monthIndex) => amount + loansTotal[monthIndex],
+  );
 
   function handleIncludeToggleChange(id: string, included: boolean) {
     setExcludedIds((previous) => {
@@ -157,6 +163,7 @@ export function PlanningView({
         <ForecastChart
           months={months}
           baseline={baselineTotal}
+          loans={loansTotal}
           planned={planned}
           income={income}
         />
@@ -165,7 +172,7 @@ export function PlanningView({
       {items.length > 0 && (
         <PlanStatusStrip
           months={months}
-          baselineTotal={baselineTotal}
+          baselineTotal={spendWithLoans}
           planned={planned}
           income={income}
           totalBudgetByYear={forecast.totalBudgetByYear}
