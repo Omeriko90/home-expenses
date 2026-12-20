@@ -5,8 +5,11 @@ import { getDebitDay } from "@/lib/household";
 import {
   computeLoan,
   expandLoanImpact,
+  toLoanSpec,
+  toRepaymentEventSpecs,
   type DerivedLoanStatus,
 } from "@/lib/loans";
+import { LoanStatuses } from "@/lib/schemas/loans";
 
 export const BASELINE_WINDOW_MONTHS = 6;
 export const VERDICT_FITS_MAX = 0.85;
@@ -288,8 +291,11 @@ export async function getForecast(
       orderBy: [{ startYear: "asc" }, { startMonth: "asc" }],
     }),
     prisma.loan.findMany({
-      where: { householdId, status: "ACTIVE" },
-      include: { pauses: true, events: true },
+      where: { householdId, status: LoanStatuses.Active },
+      include: {
+        pauses: { orderBy: { createdAt: "asc" } },
+        events: { orderBy: { createdAt: "asc" } },
+      },
       orderBy: { createdAt: "asc" },
     }),
   ]);
@@ -349,27 +355,9 @@ export async function getForecast(
 
   const loans: ForecastLoan[] = dbLoans.map((loan) => {
     const computation = computeLoan(
-      {
-        type: loan.type,
-        status: loan.status,
-        startYear: loan.startYear,
-        startMonth: loan.startMonth,
-        monthlyPayment:
-          loan.monthlyPayment === null ? null : Number(loan.monthlyPayment),
-        totalPayments: loan.totalPayments,
-        principal: loan.principal === null ? null : Number(loan.principal),
-        annualRatePct:
-          loan.annualRatePct === null ? null : Number(loan.annualRatePct),
-        termMonths: loan.termMonths,
-      },
+      toLoanSpec(loan),
       loan.pauses,
-      loan.events.map((event) => ({
-        year: event.year,
-        month: event.month,
-        amount: Number(event.amount),
-        strategy: event.strategy,
-        newRemainingPayments: event.newRemainingPayments,
-      })),
+      toRepaymentEventSpecs(loan.events),
       currentMonth,
     );
     return {

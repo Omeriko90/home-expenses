@@ -2,7 +2,13 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { getDebitDay } from "@/lib/household";
 import { currentBillingMonth } from "@/lib/billing";
-import { computeLoan, type MonthKey, type ScheduleEntry } from "@/lib/loans";
+import {
+  computeLoan,
+  toLoanSpec,
+  toRepaymentEventSpecs,
+  type MonthKey,
+  type ScheduleEntry,
+} from "@/lib/loans";
 import { LoansView } from "@/components/features/loans/loans-view";
 import {
   SCHEDULE_HORIZON_ENTRIES,
@@ -37,31 +43,14 @@ export default async function LoansPage() {
   });
 
   const rows: LoanRow[] = loans.map((loan) => {
-    const monthlyPayment =
-      loan.monthlyPayment === null ? null : Number(loan.monthlyPayment);
-    const principal = loan.principal === null ? null : Number(loan.principal);
-    const annualRatePct =
-      loan.annualRatePct === null ? null : Number(loan.annualRatePct);
+    const spec = toLoanSpec(loan);
+    const monthlyPayment = spec.monthlyPayment;
+    const principal = spec.principal;
+    const annualRatePct = spec.annualRatePct;
     const computation = computeLoan(
-      {
-        type: loan.type,
-        status: loan.status,
-        startYear: loan.startYear,
-        startMonth: loan.startMonth,
-        monthlyPayment,
-        totalPayments: loan.totalPayments,
-        principal,
-        annualRatePct,
-        termMonths: loan.termMonths,
-      },
+      spec,
       loan.pauses,
-      loan.events.map((event) => ({
-        year: event.year,
-        month: event.month,
-        amount: Number(event.amount),
-        strategy: event.strategy,
-        newRemainingPayments: event.newRemainingPayments,
-      })),
+      toRepaymentEventSpecs(loan.events),
       asOf,
     );
     const initialBalance =
