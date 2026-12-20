@@ -26,6 +26,11 @@ export type TxCategory = {
   archived: boolean;
 };
 
+export type TxLoanOption = {
+  id: string;
+  name: string;
+};
+
 export type TxRow = {
   id: string;
   date: string;
@@ -36,6 +41,8 @@ export type TxRow = {
   kind: "FIXED" | "VARIABLE";
   month: number;
   note: string | null;
+  loanId?: string | null;
+  loanName?: string | null;
 };
 
 export function TransactionForm({
@@ -43,6 +50,7 @@ export function TransactionForm({
   onClose,
   editing,
   categories,
+  loans = [],
   year,
   month,
   debitDay = 1,
@@ -54,6 +62,7 @@ export function TransactionForm({
   onClose: () => void;
   editing: TxRow | null;
   categories: TxCategory[];
+  loans?: TxLoanOption[];
   year: number;
   month: number;
   debitDay?: number;
@@ -78,6 +87,7 @@ export function TransactionForm({
         categoryId: values.categoryId,
         kind: values.kind,
         note: values.note.trim() || null,
+        loanId: values.loanId || null,
       };
       await onSubmit(input, editing?.id ?? null);
       toast.success(t.common.save);
@@ -117,6 +127,7 @@ export function TransactionForm({
         categoryId: editing?.categoryId ?? "",
         kind: editing?.kind ?? TransactionKinds.Variable,
         note: editing?.note ?? "",
+        loanId: editing?.loanId ?? "",
       }}
       onSubmit={handleSubmit}
       pending={pending}
@@ -151,6 +162,16 @@ export function TransactionForm({
               label: t.transactions.variable,
             },
             { value: TransactionKinds.Fixed, label: t.transactions.fixed },
+          ]}
+        />
+      )}
+      {!isDeposit && loans.length > 0 && (
+        <SelectField
+          name="loanId"
+          label={t.transactions.loan}
+          options={[
+            { value: "", label: t.transactions.noLoan },
+            ...loans.map((loan) => ({ value: loan.id, label: loan.name })),
           ]}
         />
       )}

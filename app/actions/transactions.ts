@@ -28,6 +28,18 @@ async function assertCategoryInHousehold(
   if (!category) throw new Error("Category not found");
 }
 
+async function assertLoanInHousehold(
+  loanId: string | null | undefined,
+  householdId: string,
+) {
+  if (!loanId) return;
+  const loan = await prisma.loan.findFirst({
+    where: { id: loanId, householdId },
+    select: { id: true },
+  });
+  if (!loan) throw new Error("Loan not found");
+}
+
 export async function createTransaction(input: TransactionInput) {
   const user = await requireUser();
   const data = transactionSchema.parse(input);
@@ -35,6 +47,7 @@ export async function createTransaction(input: TransactionInput) {
     assertCategoryInHousehold(data.categoryId, user.householdId),
     getDebitDay(user.householdId),
   ]);
+  await assertLoanInHousehold(data.loanId, user.householdId);
   const date = new Date(data.date);
   const movedTo = billingPeriod(date, debitDay);
   await prisma.transaction.create({
@@ -45,6 +58,7 @@ export async function createTransaction(input: TransactionInput) {
       categoryId: data.categoryId,
       kind: data.kind,
       note: data.note ?? null,
+      loanId: data.loanId ?? null,
       ...movedTo,
       createdByUserId: user.id,
       householdId: user.householdId,
@@ -62,6 +76,7 @@ export async function updateTransaction(id: string, input: TransactionInput) {
     assertCategoryInHousehold(data.categoryId, householdId),
     getDebitDay(householdId),
   ]);
+  await assertLoanInHousehold(data.loanId, householdId);
   const date = new Date(data.date);
   const movedTo = billingPeriod(date, debitDay);
   await prisma.transaction.update({
@@ -73,6 +88,7 @@ export async function updateTransaction(id: string, input: TransactionInput) {
       categoryId: data.categoryId,
       kind: data.kind,
       note: data.note ?? null,
+      loanId: data.loanId ?? null,
       ...movedTo,
     },
   });
@@ -120,6 +136,7 @@ export async function updateTransactions(
     data.date ? getDebitDay(householdId) : null,
   ]);
   if (data.categoryId && !category) throw new Error("Category not found");
+  await assertLoanInHousehold(data.loanId, householdId);
 
   const movedTo =
     data.date && debitDay !== null
@@ -132,6 +149,7 @@ export async function updateTransactions(
       ...(data.categoryId ? { categoryId: data.categoryId } : {}),
       ...(data.kind ? { kind: data.kind } : {}),
       ...(data.date && movedTo ? { date: new Date(data.date), ...movedTo } : {}),
+      ...(data.loanId !== undefined ? { loanId: data.loanId } : {}),
     },
   });
   revalidatePath("/transactions");

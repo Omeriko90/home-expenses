@@ -16,6 +16,7 @@ export const transactionSchema = z.object({
   categoryId: z.string().min(1),
   kind: z.enum([TransactionKinds.Fixed, TransactionKinds.Variable]),
   note: z.string().max(500).optional().nullable(),
+  loanId: z.string().min(1).optional().nullable(),
 });
 
 export type TransactionInput = z.infer<typeof transactionSchema>;
@@ -27,8 +28,9 @@ export const bulkTransactionPatchSchema = z
       .enum([TransactionKinds.Fixed, TransactionKinds.Variable])
       .optional(),
     date: z.string().min(1).optional(),
+    loanId: z.string().min(1).nullable().optional(),
   })
-  .refine((p) => p.categoryId || p.kind || p.date);
+  .refine((p) => p.categoryId || p.kind || p.date || p.loanId !== undefined);
 
 export type BulkTransactionPatch = z.infer<typeof bulkTransactionPatchSchema>;
 
@@ -39,6 +41,7 @@ export function createTransactionFormSchema(t?: Dictionary) {
     businessName: z.string().trim().min(1, t?.errors.required).max(200),
     categoryId: z.string().min(1, t?.errors.required),
     note: z.string().max(500),
+    loanId: z.string(),
   });
 }
 

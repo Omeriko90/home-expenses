@@ -24,7 +24,7 @@ export default async function TransactionsPage({
   ).map((m) => m.month);
   const month = resolveMonth(monthsWithData, year, sp.month, debitDay);
 
-  const [categories, transactions] = await Promise.all([
+  const [categories, transactions, loans] = await Promise.all([
     prisma.category.findMany({
       where: { householdId },
       orderBy: [{ archived: "asc" }, { name: "asc" }],
@@ -32,7 +32,15 @@ export default async function TransactionsPage({
     prisma.transaction.findMany({
       where: { year, month, householdId, portfolioId: null },
       orderBy: { date: "desc" },
-      include: { category: { select: { name: true } } },
+      include: {
+        category: { select: { name: true } },
+        loan: { select: { name: true } },
+      },
+    }),
+    prisma.loan.findMany({
+      where: { householdId, status: "ACTIVE" },
+      select: { id: true, name: true },
+      orderBy: { createdAt: "asc" },
     }),
   ]);
 
@@ -46,6 +54,8 @@ export default async function TransactionsPage({
     kind: t.kind,
     month: t.month,
     note: t.note,
+    loanId: t.loanId,
+    loanName: t.loan?.name ?? null,
   }));
 
   const cats = categories.map((c) => ({
@@ -62,6 +72,7 @@ export default async function TransactionsPage({
       debitDay={debitDay}
       categories={cats}
       rows={rows}
+      loans={loans}
     />
   );
 }
