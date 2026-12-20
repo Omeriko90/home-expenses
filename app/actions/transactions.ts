@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
 import { billingPeriod } from "@/lib/billing";
-import { getDebitDay } from "@/lib/household";
+import { getDebitDay, getLoansCategoryId } from "@/lib/household";
 import {
   transactionSchema,
   bulkTransactionPatchSchema,
@@ -40,14 +40,24 @@ async function assertLoanInHousehold(
   if (!loan) throw new Error("Loan not found");
 }
 
+async function resolveTransactionCategoryId(
+  categoryId: string,
+  loanId: string | null | undefined,
+  householdId: string,
+): Promise<string> {
+  if (loanId) return getLoansCategoryId(householdId);
+  await assertCategoryInHousehold(categoryId, householdId);
+  return categoryId;
+}
+
 export async function createTransaction(input: TransactionInput) {
   const user = await requireUser();
   const data = transactionSchema.parse(input);
-  const [, debitDay] = await Promise.all([
-    assertCategoryInHousehold(data.categoryId, user.householdId),
+  const [categoryId, debitDay] = await Promise.all([
+    resolveTransactionCategoryId(data.categoryId, data.loanId, user.householdId),
     getDebitDay(user.householdId),
+    assertLoanInHousehold(data.loanId, user.householdId),
   ]);
-  await assertLoanInHousehold(data.loanId, user.householdId);
   const date = new Date(data.date);
   const movedTo = billingPeriod(date, debitDay);
   await prisma.transaction.create({
@@ -55,7 +65,7 @@ export async function createTransaction(input: TransactionInput) {
       date,
       businessName: data.businessName,
       amount: data.amount,
-      categoryId: data.categoryId,
+      categoryId,
       kind: data.kind,
       note: data.note ?? null,
       loanId: data.loanId ?? null,
@@ -72,11 +82,11 @@ export async function updateTransaction(id: string, input: TransactionInput) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
   const data = transactionSchema.parse(input);
-  const [, debitDay] = await Promise.all([
-    assertCategoryInHousehold(data.categoryId, householdId),
+  const [categoryId, debitDay] = await Promise.all([
+    resolveTransactionCategoryId(data.categoryId, data.loanId, householdId),
     getDebitDay(householdId),
+    assertLoanInHousehold(data.loanId, householdId),
   ]);
-  await assertLoanInHousehold(data.loanId, householdId);
   const date = new Date(data.date);
   const movedTo = billingPeriod(date, debitDay);
   await prisma.transaction.update({
@@ -85,7 +95,7 @@ export async function updateTransaction(id: string, input: TransactionInput) {
       date,
       businessName: data.businessName,
       amount: data.amount,
-      categoryId: data.categoryId,
+      categoryId,
       kind: data.kind,
       note: data.note ?? null,
       loanId: data.loanId ?? null,
@@ -126,7 +136,7 @@ export async function updateTransactions(
   ids.forEach((id) => idSchema.parse(id));
   const data = bulkTransactionPatchSchema.parse(patch);
 
-  const [category, debitDay] = await Promise.all([
+  const [category, debitDay, loanCategoryId] = await Promise.all([
     data.categoryId
       ? prisma.category.findFirst({
           where: { id: data.categoryId, householdId, type: "EXPENSE" },
@@ -134,9 +144,10 @@ export async function updateTransactions(
         })
       : null,
     data.date ? getDebitDay(householdId) : null,
+    data.loanId ? getLoansCategoryId(householdId) : null,
+    assertLoanInHousehold(data.loanId, householdId),
   ]);
   if (data.categoryId && !category) throw new Error("Category not found");
-  await assertLoanInHousehold(data.loanId, householdId);
 
   const movedTo =
     data.date && debitDay !== null
@@ -150,6 +161,7 @@ export async function updateTransactions(
       ...(data.kind ? { kind: data.kind } : {}),
       ...(data.date && movedTo ? { date: new Date(data.date), ...movedTo } : {}),
       ...(data.loanId !== undefined ? { loanId: data.loanId } : {}),
+      ...(loanCategoryId ? { categoryId: loanCategoryId } : {}),
     },
   });
   revalidatePath("/transactions");
