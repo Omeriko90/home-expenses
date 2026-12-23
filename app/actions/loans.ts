@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
@@ -201,6 +202,12 @@ export async function deleteLoanPause(id: string) {
   return { ok: true as const };
 }
 
+function isUniqueViolation(e: unknown) {
+  return (
+    e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
+  );
+}
+
 export async function addRepaymentEvent(
   loanId: string,
   rawInput: RepaymentEventInput,
@@ -210,14 +217,19 @@ export async function addRepaymentEvent(
   const input = repaymentEventSchema.parse(rawInput);
   const loan = await assertLoanInHousehold(loanId, householdId);
   assertEventWithinLoan(input, loan);
-  await prisma.loanRepaymentEvent.create({
-    data: {
-      ...input,
-      newRemainingPayments: input.newRemainingPayments ?? null,
-      note: input.note ?? null,
-      loanId,
-    },
-  });
+  try {
+    await prisma.loanRepaymentEvent.create({
+      data: {
+        ...input,
+        newRemainingPayments: input.newRemainingPayments ?? null,
+        note: input.note ?? null,
+        loanId,
+      },
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) return { error: "duplicateEvent" as const };
+    throw e;
+  }
   await syncLoanScheduleStatus(loanId, householdId);
   revalidateLoanPages();
   return { ok: true as const };
@@ -240,14 +252,19 @@ export async function updateRepaymentEvent(
   });
   if (!event) throw new Error("Repayment not found");
   assertEventWithinLoan(input, event.loan);
-  await prisma.loanRepaymentEvent.update({
-    where: { id },
-    data: {
-      ...input,
-      newRemainingPayments: input.newRemainingPayments ?? null,
-      note: input.note ?? null,
-    },
-  });
+  try {
+    await prisma.loanRepaymentEvent.update({
+      where: { id },
+      data: {
+        ...input,
+        newRemainingPayments: input.newRemainingPayments ?? null,
+        note: input.note ?? null,
+      },
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) return { error: "duplicateEvent" as const };
+    throw e;
+  }
   await syncLoanScheduleStatus(event.loanId, householdId);
   revalidateLoanPages();
   return { ok: true as const };
