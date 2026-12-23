@@ -9,9 +9,23 @@ import { goalSchema, type GoalInput } from "@/lib/schemas/goals";
 
 export type { GoalInput };
 
+async function assertCategoryInHousehold(
+  categoryId: string,
+  householdId: string,
+) {
+  const category = await prisma.category.findFirst({
+    where: { id: categoryId, householdId },
+    select: { id: true },
+  });
+  if (!category) throw new Error("Category not found");
+}
+
 export async function createGoal(input: GoalInput) {
   const { householdId } = await requireUser();
   const d = goalSchema.parse(input);
+  if (d.linkKind === "CATEGORY" && d.linkCategoryId) {
+    await assertCategoryInHousehold(d.linkCategoryId, householdId);
+  }
   await prisma.goal.create({
     data: {
       title: d.title,
@@ -44,6 +58,9 @@ export async function updateGoal(id: string, input: GoalInput) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
   const d = goalSchema.parse(input);
+  if (d.linkKind === "CATEGORY" && d.linkCategoryId) {
+    await assertCategoryInHousehold(d.linkCategoryId, householdId);
+  }
   await prisma.goal.update({
     where: { id, householdId },
     data: {
