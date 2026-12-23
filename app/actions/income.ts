@@ -463,6 +463,9 @@ export async function updateIncomeEntryAmount(
     where: { id: entry.id },
     data: { ...entryAmounts, note: data.note ?? null },
   });
+  if (entry.sourceId) {
+    await recomputeLinkedBonuses(householdId, entry.sourceId);
+  }
   revalidateIncome();
   return { ok: true as const };
 }
@@ -524,7 +527,15 @@ export async function updateIncomeSourceTaxParams(
 export async function deleteIncomeEntry(id: string) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
-  await prisma.incomeEntry.deleteMany({ where: { id, householdId } });
+  const entry = await prisma.incomeEntry.findFirst({
+    where: { id, householdId },
+    select: { id: true, sourceId: true },
+  });
+  if (!entry) return { error: "notFound" as const };
+  await prisma.incomeEntry.delete({ where: { id: entry.id } });
+  if (entry.sourceId) {
+    await recomputeLinkedBonuses(householdId, entry.sourceId);
+  }
   revalidateIncome();
   return { ok: true as const };
 }
