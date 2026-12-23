@@ -107,13 +107,15 @@ function mapInputToLoanData(input: LoanInput) {
 export async function createLoan(rawInput: LoanInput) {
   const { householdId } = await requireUser();
   const input = loanSchema.parse(rawInput);
-  await prisma.loan.create({
+  const loan = await prisma.loan.create({
     data: {
       ...mapInputToLoanData(input),
       status: LoanStatuses.Active,
       householdId,
     },
+    select: { id: true },
   });
+  await syncLoanScheduleStatus(loan.id, householdId);
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -128,6 +130,7 @@ export async function updateLoan(id: string, rawInput: LoanInput) {
     where: { id, householdId },
     data: mapInputToLoanData(input),
   });
+  await syncLoanScheduleStatus(id, householdId);
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -164,6 +167,7 @@ export async function addLoanPause(loanId: string, rawInput: LoanPauseInput) {
   const input = loanPauseSchema.parse(rawInput);
   await assertLoanInHousehold(loanId, householdId);
   await prisma.loanPause.create({ data: { ...input, loanId } });
+  await syncLoanScheduleStatus(loanId, householdId);
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -172,11 +176,13 @@ export async function updateLoanPause(id: string, rawInput: LoanPauseInput) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
   const input = loanPauseSchema.parse(rawInput);
-  const { count } = await prisma.loanPause.updateMany({
+  const pause = await prisma.loanPause.findFirst({
     where: { id, loan: { householdId } },
-    data: input,
+    select: { id: true, loanId: true },
   });
-  if (count === 0) throw new Error("Pause not found");
+  if (!pause) throw new Error("Pause not found");
+  await prisma.loanPause.update({ where: { id: pause.id }, data: input });
+  await syncLoanScheduleStatus(pause.loanId, householdId);
   revalidateLoanPages();
   return { ok: true as const };
 }
@@ -184,10 +190,13 @@ export async function updateLoanPause(id: string, rawInput: LoanPauseInput) {
 export async function deleteLoanPause(id: string) {
   const { householdId } = await requireUser();
   idSchema.parse(id);
-  const { count } = await prisma.loanPause.deleteMany({
+  const pause = await prisma.loanPause.findFirst({
     where: { id, loan: { householdId } },
+    select: { id: true, loanId: true },
   });
-  if (count === 0) throw new Error("Pause not found");
+  if (!pause) throw new Error("Pause not found");
+  await prisma.loanPause.delete({ where: { id: pause.id } });
+  await syncLoanScheduleStatus(pause.loanId, householdId);
   revalidateLoanPages();
   return { ok: true as const };
 }
