@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { formatMoney, cn, normalizeBusinessName } from "@/lib/utils";
 import { MatchTypes } from "@/lib/schemas/loans";
+import { parseImportDate } from "@/lib/importers/dates";
 import {
   parseImport,
   commitImport,
@@ -49,20 +50,6 @@ function parseAmount(v: unknown): number | null {
     return c ? Number(c) : null;
   }
   return null;
-}
-function excelToDate(raw: unknown, fallbackYear: number): Date {
-  if (typeof raw === "number")
-    return new Date(Date.UTC(1899, 11, 30) + raw * 86400000);
-  if (typeof raw === "string") {
-    const m = raw.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
-    if (m) {
-      const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
-      return new Date(Date.UTC(year, Number(m[2]) - 1, Number(m[1])));
-    }
-    const d = new Date(raw);
-    if (!Number.isNaN(d.getTime())) return d;
-  }
-  return new Date(Date.UTC(fallbackYear, 0, 1));
 }
 function suggestFor(
   res: ParseResult,
@@ -143,7 +130,7 @@ export function ImportDialog({
             : null;
         out.push({
           key: i,
-          date: excelToDate(r[map.dateCol], fallbackYear),
+          date: parseImportDate(r[map.dateCol], fallbackYear),
           businessName: business,
           amount,
           fileCategory,
