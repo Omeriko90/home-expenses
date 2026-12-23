@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { requireUser, requireAdmin } from "@/lib/session";
-import { unstable_update } from "@/auth";
+import { signIn, unstable_update } from "@/auth";
 import { sendInviteEmail } from "@/lib/email";
 import { generateToken, hashToken } from "@/lib/tokens";
 import { idSchema } from "@/lib/validate";
@@ -84,8 +84,18 @@ export async function changePassword(input: PasswordInput) {
     where: { id: user.id },
     data: { passwordHash, passwordChangedAt: new Date() },
   });
-  // Re-stamp this session so only OTHER sessions are invalidated.
-  await unstable_update({ user: { authAt: Date.now() } });
+  // Re-sign-in so the acting session gets a fresh server-stamped authAt and
+  // only OTHER sessions are invalidated. The jwt callback never trusts a
+  // client-supplied authAt, so this is the only way to re-stamp.
+  try {
+    await signIn("credentials", {
+      email: user.email,
+      password: newPassword,
+      redirect: false,
+    });
+  } catch {
+    // Acting session dies with the others; the user just re-logs in.
+  }
   return { ok: true as const };
 }
 

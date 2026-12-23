@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
  * DB-verified current user, or null. Confirms the JWT's user still exists and
  * that the session wasn't issued before the last password change — so removed
  * members and stolen sessions die on their next request. The session doing a
- * password change is re-stamped via unstable_update (see changePassword).
+ * password change survives via a server-side re-sign-in (see changePassword).
  */
 export async function freshSessionUser() {
   const session = await auth();
