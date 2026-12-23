@@ -15,6 +15,11 @@ import {
   type Provider,
   type RawGrid,
 } from "@/lib/importers";
+import {
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_ROWS,
+  MAX_IMPORT_COLS,
+} from "@/lib/importers/limits";
 
 export type ImportLoanOption = {
   id: string;
@@ -34,12 +39,24 @@ export type ParseResult = {
   activeLoans: ImportLoanOption[];
 };
 
-export async function parseImport(formData: FormData): Promise<ParseResult> {
+export async function parseImport(
+  formData: FormData,
+): Promise<ParseResult | { error: "fileTooLarge" }> {
   const { householdId } = await requireUser();
   const file = formData.get("file");
   if (!(file instanceof File)) throw new Error("No file");
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
+    return { error: "fileTooLarge" as const };
+  }
   const buffer = Buffer.from(await file.arrayBuffer());
   const parsed = parseFile(buffer, file.name);
+  if (
+    parsed.grid.length > MAX_IMPORT_ROWS ||
+    parsed.headerRow.length > MAX_IMPORT_COLS ||
+    parsed.grid.some((row) => row.length > MAX_IMPORT_COLS)
+  ) {
+    return { error: "fileTooLarge" as const };
+  }
 
   const [categories, mappings, loans] = await Promise.all([
     prisma.category.findMany({
@@ -96,7 +113,7 @@ export type CommitRow = z.infer<typeof commitRowSchema>;
 
 export async function commitImport(input: CommitRow[]) {
   const user = await requireUser();
-  const rows = z.array(commitRowSchema).parse(input);
+  const rows = z.array(commitRowSchema).max(MAX_IMPORT_ROWS).parse(input);
   if (rows.length === 0)
     return { created: 0, months: [] as { year: number; month: number }[] };
 

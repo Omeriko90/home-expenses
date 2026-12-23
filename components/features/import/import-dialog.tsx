@@ -16,6 +16,10 @@ import { formatMoney, cn, normalizeBusinessName } from "@/lib/utils";
 import { MatchTypes } from "@/lib/schemas/loans";
 import { parseImportDate } from "@/lib/importers/dates";
 import {
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_ROWS,
+} from "@/lib/importers/limits";
+import {
   parseImport,
   commitImport,
   type ParseResult,
@@ -147,11 +151,19 @@ export function ImportDialog({
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      toast.error(t.import.fileTooLarge);
+      return;
+    }
     const fd = new FormData();
     fd.append("file", file);
     startParse(async () => {
       try {
         const res = await parseImport(fd);
+        if ("error" in res) {
+          toast.error(t.import.fileTooLarge);
+          return;
+        }
         setResult(res);
         setMapping(res.mapping);
         rebuildRows(res, res.mapping);
@@ -185,21 +197,29 @@ export function ImportDialog({
       rawFileCategory: r.fileCategory,
       loanId: r.loanId,
     }));
+    if (payload.length > MAX_IMPORT_ROWS) {
+      toast.error(t.import.fileTooLarge);
+      return;
+    }
     startCommit(async () => {
-      const res = await commitImport(payload);
-      toast.success(t.import.imported.replace("{n}", String(res.created)));
-      if (res.months.length > 0) {
-        toast.info(
-          t.transactions.importedInto.replace(
-            "{months}",
-            res.months
-              .map((period) => `${t.months[period.month - 1]} ${period.year}`)
-              .join(", "),
-          ),
-        );
+      try {
+        const res = await commitImport(payload);
+        toast.success(t.import.imported.replace("{n}", String(res.created)));
+        if (res.months.length > 0) {
+          toast.info(
+            t.transactions.importedInto.replace(
+              "{months}",
+              res.months
+                .map((period) => `${t.months[period.month - 1]} ${period.year}`)
+                .join(", "),
+            ),
+          );
+        }
+        onClose();
+        router.refresh();
+      } catch {
+        toast.error(t.common.noData);
       }
-      onClose();
-      router.refresh();
     });
   }
 

@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { MAX_IMPORT_ROWS } from "./limits";
 
 export type RawGrid = (string | number | null)[][];
 
@@ -75,6 +76,9 @@ export function readGrid(buffer: Buffer): RawGrid {
     cellDates: false,
     raw: true,
     codepage: 65001, // UTF-8 for Hebrew CSVs
+    // Memory guard for crafted workbooks; headroom covers preamble rows
+    // before the header. Over-cap files are rejected in parseImport.
+    sheetRows: MAX_IMPORT_ROWS + 50,
   });
   const ws = wb.Sheets[wb.SheetNames[0]];
   return XLSX.utils.sheet_to_json<RawGrid[number]>(ws, {
