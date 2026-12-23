@@ -60,11 +60,9 @@ export const authConfig = {
         const u = session.user as {
           name?: string;
           locale?: string;
-          authAt?: number;
         };
         if (u.name) token.name = u.name;
         if (u.locale) token.locale = u.locale;
-        if (u.authAt) token.authAt = u.authAt;
       }
       return token;
     },
