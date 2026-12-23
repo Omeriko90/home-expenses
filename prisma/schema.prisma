@@ -284,6 +284,8 @@ model LoanRepaymentEvent {
   loanId String
   loan   Loan   @relation(fields: [loanId], references: [id], onDelete: Cascade)
 
+  // Blocks double-submits; one event per strategy per billing month.
+  @@unique([loanId, year, month, strategy])
   @@index([loanId])
 }
 

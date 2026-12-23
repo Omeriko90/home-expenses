@@ -51,8 +51,13 @@ export function RepaymentDialog({
       note: values.note.trim() || null,
     };
     startTransition(async () => {
-      if (editing) await updateRepaymentEvent(editing.id, repaymentInput);
-      else await addRepaymentEvent(loan.id, repaymentInput);
+      const res = editing
+        ? await updateRepaymentEvent(editing.id, repaymentInput)
+        : await addRepaymentEvent(loan.id, repaymentInput);
+      if ("error" in res) {
+        toast.error(t.loans.duplicateRepayment);
+        return;
+      }
       toast.success(t.common.save);
       onClose();
     });
