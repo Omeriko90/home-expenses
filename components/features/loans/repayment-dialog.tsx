@@ -34,7 +34,18 @@ export function RepaymentDialog({
 }) {
   const { t } = useI18n();
   const [pending, startTransition] = useTransition();
-  const schema = useMemo(() => createRepaymentFormSchema(t), [t]);
+  const loanStart = useMemo(
+    () => ({ year: loan.startYear, month: loan.startMonth }),
+    [loan.startYear, loan.startMonth],
+  );
+  const schema = useMemo(
+    () => createRepaymentFormSchema(t, loanStart),
+    [t, loanStart],
+  );
+  const defaultDate =
+    asOf.year * 12 + asOf.month < loanStart.year * 12 + loanStart.month
+      ? loanStart
+      : asOf;
 
   function handleSubmit(values: RepaymentFormValues) {
     const isShortenFixed =
@@ -51,8 +62,17 @@ export function RepaymentDialog({
       note: values.note.trim() || null,
     };
     startTransition(async () => {
-      if (editing) await updateRepaymentEvent(editing.id, repaymentInput);
-      else await addRepaymentEvent(loan.id, repaymentInput);
+      const res = editing
+        ? await updateRepaymentEvent(editing.id, repaymentInput)
+        : await addRepaymentEvent(loan.id, repaymentInput);
+      if ("error" in res) {
+        toast.error(
+          res.error === "beforeLoanStart"
+            ? t.errors.beforeLoanStart
+            : t.loans.duplicateRepayment,
+        );
+        return;
+      }
       toast.success(t.common.save);
       onClose();
     });
@@ -66,8 +86,8 @@ export function RepaymentDialog({
       schema={schema}
       defaultValues={{
         date: {
-          year: editing?.year ?? asOf.year,
-          month: editing?.month ?? asOf.month,
+          year: editing?.year ?? defaultDate.year,
+          month: editing?.month ?? defaultDate.month,
         },
         amount: editing?.amount ?? undefined,
         strategy: editing?.strategy ?? RepaymentStrategies.ShortenTerm,

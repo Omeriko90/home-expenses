@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { MAX_IMPORT_ROWS } from "./limits";
 
 export type RawGrid = (string | number | null)[][];
 
@@ -17,13 +18,6 @@ export type ParsedFile = {
 };
 
 export type Provider = "MAX" | "ISRACARD" | "CAL" | "GENERIC";
-
-export type ParsedRow = {
-  rawDate: string | number | null;
-  businessName: string;
-  amount: number;
-  fileCategory: string | null;
-};
 
 // Header keyword dictionaries (Hebrew) used to auto-map columns. These cover
 // Max / Isracard / Cal exports, which share conventions, plus generic files.
@@ -82,6 +76,9 @@ export function readGrid(buffer: Buffer): RawGrid {
     cellDates: false,
     raw: true,
     codepage: 65001, // UTF-8 for Hebrew CSVs
+    // Memory guard for crafted workbooks; headroom covers preamble rows
+    // before the header. Over-cap files are rejected in parseImport.
+    sheetRows: MAX_IMPORT_ROWS + 50,
   });
   const ws = wb.Sheets[wb.SheetNames[0]];
   return XLSX.utils.sheet_to_json<RawGrid[number]>(ws, {
@@ -150,37 +147,6 @@ function nullIfNeg(n: number): number | null {
   return n < 0 ? null : n;
 }
 
-/** Apply a column mapping to the grid, producing normalized rows. */
-export function extractRows(grid: RawGrid, mapping: ColumnMapping): ParsedRow[] {
-  const rows: ParsedRow[] = [];
-  for (const r of grid) {
-    const business = String(r[mapping.businessCol] ?? "").trim();
-    const amount = parseAmount(r[mapping.amountCol]);
-    if (!business || amount === null) continue;
-    rows.push({
-      rawDate: r[mapping.dateCol] ?? null,
-      businessName: business,
-      amount,
-      fileCategory:
-        mapping.categoryCol !== null
-          ? (String(r[mapping.categoryCol] ?? "").trim() || null)
-          : null,
-    });
-  }
-  return rows;
-}
-
-function parseAmount(v: unknown): number | null {
-  if (typeof v === "number") return v;
-  if (typeof v === "string") {
-    const cleaned = v.replace(/[₪,\s]/g, "").replace(/[^\d.-]/g, "");
-    if (!cleaned) return null;
-    const n = Number(cleaned);
-    return Number.isNaN(n) ? null : n;
-  }
-  return null;
-}
-
 /** Normalize a business name for mapping lookups (matches seed logic). */
 export function normalizeBusiness(s: string): string {
   return s
@@ -190,25 +156,3 @@ export function normalizeBusiness(s: string): string {
     .toLowerCase();
 }
 
-/** Parse an Excel/serial/ISO/dd-mm-yyyy date into a JS Date (UTC). */
-export function parseDate(
-  raw: string | number | null,
-  fallbackYear: number,
-): Date {
-  if (typeof raw === "number") {
-    // Excel serial date.
-    const d = XLSX.SSF?.parse_date_code?.(raw);
-    if (d) return new Date(Date.UTC(d.y, d.m - 1, d.d));
-  }
-  if (typeof raw === "string") {
-    const m = raw.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
-    if (m) {
-      let [, dd, mm, yy] = m;
-      const year = yy.length === 2 ? 2000 + Number(yy) : Number(yy);
-      return new Date(Date.UTC(year, Number(mm) - 1, Number(dd)));
-    }
-    const parsed = new Date(raw);
-    if (!Number.isNaN(parsed.getTime())) return parsed;
-  }
-  return new Date(Date.UTC(fallbackYear, 0, 1));
-}

@@ -275,16 +275,29 @@ export type LoanPauseFormValues = z.infer<
   ReturnType<typeof createLoanPauseFormSchema>
 >;
 
-export function createRepaymentFormSchema(t?: Dictionary) {
-  return z.object({
-    date: monthYearSchema,
-    amount: z
-      .number(t?.errors.amountRequired)
-      .positive(t?.errors.amountPositive),
-    strategy: strategySchema,
-    newRemainingPayments: z.number().int().min(1).max(1200).optional(),
-    note: z.string().max(500),
-  });
+export function createRepaymentFormSchema(
+  t?: Dictionary,
+  loanStart?: { year: number; month: number },
+) {
+  return z
+    .object({
+      date: monthYearSchema,
+      amount: z
+        .number(t?.errors.amountRequired)
+        .positive(t?.errors.amountPositive),
+      strategy: strategySchema,
+      newRemainingPayments: z.number().int().min(1).max(1200).optional(),
+      note: z.string().max(500),
+    })
+    .superRefine((v, ctx) => {
+      if (loanStart && monthIndex(v.date) < monthIndex(loanStart)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["date"],
+          message: t?.errors.beforeLoanStart ?? "Before loan start",
+        });
+      }
+    });
 }
 
 export type RepaymentFormValues = z.infer<
