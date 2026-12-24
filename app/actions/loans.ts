@@ -42,15 +42,20 @@ async function assertLoanInHousehold(loanId: string, householdId: string) {
 
 function assertEventWithinLoan(
   input: RepaymentEventInput,
-  loan: { type: string; startYear: number; startMonth: number },
+  loan: { type: string },
 ) {
   if (loan.type !== LoanTypes.Fixed && input.newRemainingPayments != null)
     throw new Error("Remaining payments override is only for fixed loans");
-  if (
+}
+
+function eventBeforeLoanStart(
+  input: RepaymentEventInput,
+  loan: { startYear: number; startMonth: number },
+) {
+  return (
     input.year * 12 + input.month <
     loan.startYear * 12 + loan.startMonth
-  )
-    throw new Error("Repayment before loan start");
+  );
 }
 
 async function syncLoanScheduleStatus(loanId: string, householdId: string) {
@@ -217,6 +222,8 @@ export async function addRepaymentEvent(
   const input = repaymentEventSchema.parse(rawInput);
   const loan = await assertLoanInHousehold(loanId, householdId);
   assertEventWithinLoan(input, loan);
+  if (eventBeforeLoanStart(input, loan))
+    return { error: "beforeLoanStart" as const };
   try {
     await prisma.loanRepaymentEvent.create({
       data: {
@@ -252,6 +259,8 @@ export async function updateRepaymentEvent(
   });
   if (!event) throw new Error("Repayment not found");
   assertEventWithinLoan(input, event.loan);
+  if (eventBeforeLoanStart(input, event.loan))
+    return { error: "beforeLoanStart" as const };
   try {
     await prisma.loanRepaymentEvent.update({
       where: { id },
