@@ -19,6 +19,7 @@ import {
   RepaymentStrategies,
   type LoanRow,
   type MonthKey,
+  type RateChange,
   type RepaymentRow,
   type RepaymentStrategyValue,
 } from "./types";
@@ -27,10 +28,12 @@ export function RepaymentFormFields({
   loan,
   editing,
   asOf,
+  rateHistory,
 }: {
   loan: LoanRow;
   editing: RepaymentRow | null;
   asOf: MonthKey;
+  rateHistory: RateChange[];
 }) {
   const { t, locale } = useI18n();
   const { control } = useFormContext();
@@ -85,11 +88,14 @@ export function RepaymentFormFields({
         totalPayments: loan.totalPayments,
         principal: loan.principal,
         annualRatePct: loan.annualRatePct,
+        rateType: loan.rateType,
+        spreadPct: loan.spreadPct,
         termMonths: loan.termMonths,
       },
       loan.pauses,
       previewEvents,
       asOf,
+      rateHistory,
     );
     if (strategy === RepaymentStrategies.ReducePayment) {
       const eventIndex = date.year * 12 + (date.month - 1);

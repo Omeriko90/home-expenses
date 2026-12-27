@@ -16,6 +16,7 @@ import {
   RepaymentStrategies,
   type LoanRow,
   type MonthKey,
+  type RateChange,
   type RepaymentRow,
 } from "./types";
 
@@ -25,12 +26,14 @@ export function RepaymentDialog({
   loan,
   editing,
   asOf,
+  rateHistory,
 }: {
   open: boolean;
   onClose: () => void;
   loan: LoanRow;
   editing: RepaymentRow | null;
   asOf: MonthKey;
+  rateHistory: RateChange[];
 }) {
   const { t } = useI18n();
   const [pending, startTransition] = useTransition();
@@ -97,7 +100,12 @@ export function RepaymentDialog({
       onSubmit={handleSubmit}
       pending={pending}
     >
-      <RepaymentFormFields loan={loan} editing={editing} asOf={asOf} />
+      <RepaymentFormFields
+        loan={loan}
+        editing={editing}
+        asOf={asOf}
+        rateHistory={rateHistory}
+      />
     </FormDialog>
   );
 }

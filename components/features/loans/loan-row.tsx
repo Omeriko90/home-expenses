@@ -21,6 +21,7 @@ import { ProgressBar } from "@/components/shared/progress-bar";
 import { LoanSubItem } from "./loan-sub-item";
 import {
   formatMonthKey,
+  LoanRateTypes,
   LoanStatuses,
   LoanTypes,
   RepaymentStrategies,
@@ -30,6 +31,24 @@ import {
   type PauseRow,
   type RepaymentRow,
 } from "./types";
+
+export function formatLoanRate(
+  loan: Pick<LoanRow, "rateType" | "spreadPct" | "annualRatePct">,
+  effectiveRatePct: number | null,
+  primeLabel: string,
+): string | null {
+  if (loan.rateType === LoanRateTypes.Prime) {
+    const spread = loan.spreadPct ?? 0;
+    const spreadPart =
+      spread === 0
+        ? ""
+        : ` ${spread > 0 ? "+" : "−"} ${Math.abs(spread).toFixed(2)}%`;
+    const effectivePart =
+      effectiveRatePct !== null ? ` (${effectiveRatePct.toFixed(2)}%)` : "";
+    return `${primeLabel}${spreadPart}${effectivePart}`;
+  }
+  return loan.annualRatePct !== null ? `${loan.annualRatePct}%` : null;
+}
 
 const STATUS_VARIANTS: Record<
   DerivedLoanStatus,
@@ -93,9 +112,14 @@ export function LoanRowItem({
     computed.remainingBalance > 0
       ? Math.ceil(computed.remainingBalance / computed.currentMonthlyPayment)
       : null;
+  const rateLabel =
+    loan.type === LoanTypes.Amortized
+      ? formatLoanRate(loan, computed.currentAnnualRatePct, t.loans.prime)
+      : null;
   const metaParts = [
     `${formatMoney(computed.currentMonthlyPayment)} / ${t.common.month}`,
     `${t.loans.remainingBalance}: ${formatMoney(computed.remainingBalance)}`,
+    ...(rateLabel ? [`${t.loans.annualRate}: ${rateLabel}`] : []),
     `${t.loans.payoff}: ${
       computed.payoffMonth
         ? formatMonthKey(computed.payoffMonth.year, computed.payoffMonth.month)

@@ -11,7 +11,13 @@ import { AmortizedLoanFields } from "./amortized-loan-fields";
 import { MatchRuleFields } from "./match-rule-fields";
 import { LoanTypes } from "./types";
 
-export function LoanFormFields({ isEditing }: { isEditing: boolean }) {
+export function LoanFormFields({
+  isEditing,
+  currentBoiRatePct,
+}: {
+  isEditing: boolean;
+  currentBoiRatePct: number | null;
+}) {
   const { t } = useI18n();
   const { control, clearErrors } = useFormContext();
   const type = useWatch({ control, name: "type" });
@@ -37,6 +43,7 @@ export function LoanFormFields({ isEditing }: { isEditing: boolean }) {
             "end",
             "principal",
             "annualRatePct",
+            "spreadPct",
             "termMonths",
           ]);
         }}
@@ -48,7 +55,11 @@ export function LoanFormFields({ isEditing }: { isEditing: boolean }) {
         hint={t.loans.startHint}
       />
 
-      {type === LoanTypes.Fixed ? <FixedLoanFields /> : <AmortizedLoanFields />}
+      {type === LoanTypes.Fixed ? (
+        <FixedLoanFields />
+      ) : (
+        <AmortizedLoanFields currentBoiRatePct={currentBoiRatePct} />
+      )}
 
       <CheckboxField name="matchEnabled" label={t.loans.matchRule} />
       {matchEnabled && <MatchRuleFields />}
