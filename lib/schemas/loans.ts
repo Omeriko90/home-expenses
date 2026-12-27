@@ -60,6 +60,32 @@ const strategySchema = z.enum([
 const matchTypeSchema = z.enum([MatchTypes.Exact, MatchTypes.Contains]);
 const loanRateTypeSchema = z.enum([LoanRateTypes.Fixed, LoanRateTypes.Prime]);
 
+function requireRateFields(
+  input: {
+    rateType?: LoanRateTypeValue;
+    spreadPct?: number | null;
+    annualRatePct?: number | null;
+  },
+  ctx: z.RefinementCtx,
+  messages: { spread: string; rate: string },
+) {
+  if (input.rateType === LoanRateTypes.Prime) {
+    if (input.spreadPct == null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["spreadPct"],
+        message: messages.spread,
+      });
+    }
+  } else if (input.annualRatePct == null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["annualRatePct"],
+      message: messages.rate,
+    });
+  }
+}
+
 export const loanSchema = z
   .object({
     name: z.string().trim().min(1).max(200),
@@ -104,21 +130,10 @@ export const loanSchema = z
           message: "principal required",
         });
       }
-      if (input.rateType === LoanRateTypes.Prime) {
-        if (input.spreadPct == null) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["spreadPct"],
-            message: "spread required",
-          });
-        }
-      } else if (input.annualRatePct == null) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["annualRatePct"],
-          message: "rate required",
-        });
-      }
+      requireRateFields(input, ctx, {
+        spread: "spread required",
+        rate: "rate required",
+      });
       if (input.termMonths == null) {
         ctx.addIssue({
           code: "custom",
@@ -157,21 +172,10 @@ export const loanOfferSchema = z
     note: z.string().max(500).optional().nullable(),
   })
   .superRefine((input, ctx) => {
-    if (input.rateType === LoanRateTypes.Prime) {
-      if (input.spreadPct == null) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["spreadPct"],
-          message: "spread required",
-        });
-      }
-    } else if (input.annualRatePct == null) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["annualRatePct"],
-        message: "rate required",
-      });
-    }
+    requireRateFields(input, ctx, {
+      spread: "spread required",
+      rate: "rate required",
+    });
   });
 
 export type LoanOfferInput = z.infer<typeof loanOfferSchema>;
@@ -196,21 +200,7 @@ export function createLoanOfferFormSchema(t?: Dictionary) {
       if (v.termMonths == null) {
         ctx.addIssue({ code: "custom", path: ["termMonths"], message: required });
       }
-      if (v.rateType === LoanRateTypes.Prime) {
-        if (v.spreadPct == null) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["spreadPct"],
-            message: required,
-          });
-        }
-      } else if (v.annualRatePct == null) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["annualRatePct"],
-          message: required,
-        });
-      }
+      requireRateFields(v, ctx, { spread: required, rate: required });
     });
 }
 
@@ -319,21 +309,7 @@ export function createLoanFormSchema(t?: Dictionary) {
         if (v.principal == null) {
           ctx.addIssue({ code: "custom", path: ["principal"], message: required });
         }
-        if (v.rateType === LoanRateTypes.Prime) {
-          if (v.spreadPct == null) {
-            ctx.addIssue({
-              code: "custom",
-              path: ["spreadPct"],
-              message: required,
-            });
-          }
-        } else if (v.annualRatePct == null) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["annualRatePct"],
-            message: required,
-          });
-        }
+        requireRateFields(v, ctx, { spread: required, rate: required });
         if (v.termMonths == null) {
           ctx.addIssue({
             code: "custom",

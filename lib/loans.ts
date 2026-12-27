@@ -193,6 +193,20 @@ export function effectivePrimeRatePct(
   return Math.max(0, boiRatePct + PRIME_MARGIN_PCT + (spreadPct ?? 0));
 }
 
+export function boiRateAt(
+  rateHistory: RateChange[],
+  asOf: MonthKey,
+): number | null {
+  if (rateHistory.length === 0) return null;
+  const asOfIndex = toIndex(asOf.year, asOf.month);
+  let boiRatePct = rateHistory[0].boiRatePct;
+  for (const change of rateHistory) {
+    if (toIndex(change.year, change.month) > asOfIndex) break;
+    boiRatePct = change.boiRatePct;
+  }
+  return boiRatePct;
+}
+
 function buildRateLookup(
   loan: LoanSpec,
   rateHistory: RateChange[],
