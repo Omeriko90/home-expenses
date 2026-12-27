@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { ArrowLeftRight, ChevronDown, Plus } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { cn, formatMoney } from "@/lib/utils";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, type TableColumn } from "@/components/ui/table/Table";
 import { IconButton } from "@/components/shared/icon-button";
-import { EditDeleteActions } from "@/components/shared/edit-delete-actions";
+import { RowActions } from "@/components/shared/row-actions";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { OfferForm } from "./offer-form";
 import { LoanForm } from "./loan-form";
@@ -125,21 +125,29 @@ export function OffersSection({
     },
     {
       cell: (row) => (
-        <div className="flex items-center justify-end gap-0.5">
+        <RowActions className="justify-end">
           <IconButton
             label={t.loans.offers.convert}
             onClick={() => setConverting(row)}
           >
             <ArrowLeftRight />
           </IconButton>
-          <EditDeleteActions
-            onEdit={() => {
+          <IconButton
+            label={t.common.edit}
+            onClick={() => {
               setEditing(row);
               setFormOpen(true);
             }}
-            onDelete={() => setOfferToDelete(row)}
-          />
-        </div>
+          >
+            <Pencil />
+          </IconButton>
+          <IconButton
+            label={t.common.delete}
+            onClick={() => setOfferToDelete(row)}
+          >
+            <Trash2 />
+          </IconButton>
+        </RowActions>
       ),
     },
   ];
@@ -149,13 +157,13 @@ export function OffersSection({
       <Button
         variant="ghost"
         onClick={() => setOpen((wasOpen) => !wasOpen)}
-        className="w-full justify-between rounded-none px-4 py-3 font-medium text-muted-foreground hover:text-foreground"
+        className="h-auto w-full justify-between rounded-none px-5 py-5 text-base font-medium text-muted-foreground hover:text-foreground"
       >
         <span>
           {t.loans.offers.title} ({offers.length})
         </span>
         <ChevronDown
-          className={cn("size-4 transition-transform", open && "rotate-180")}
+          className={cn("size-5 transition-transform", open && "rotate-180")}
         />
       </Button>
       {open && (
