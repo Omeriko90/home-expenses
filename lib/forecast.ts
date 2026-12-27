@@ -10,7 +10,7 @@ import {
   type DerivedLoanStatus,
 } from "@/lib/loans";
 import { LoanStatuses } from "@/lib/schemas/loans";
-import { getBoiRateChanges } from "@/lib/boi-rate";
+import { ensureBoiRates, getBoiRateChanges } from "@/lib/boi-rate";
 
 export const BASELINE_WINDOW_MONTHS = 6;
 export const VERDICT_FITS_MAX = 0.85;
@@ -300,7 +300,7 @@ export async function getForecast(
       },
       orderBy: { createdAt: "asc" },
     }),
-    getBoiRateChanges(),
+    ensureBoiRates().then(getBoiRateChanges),
   ]);
 
   const categoryNames = new Map(

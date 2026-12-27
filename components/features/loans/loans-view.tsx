@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { boiRateAt } from "@/lib/loans";
 import { Landmark, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
@@ -65,7 +66,7 @@ export function LoansView({
   asOf: MonthKey;
   rateHistory: RateChange[];
 }) {
-  const currentBoiRatePct = rateHistory.at(-1)?.boiRatePct ?? null;
+  const currentBoiRatePct = boiRateAt(rateHistory, asOf);
   const { t } = useI18n();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<LoanRow | null>(null);

@@ -44,6 +44,14 @@ function toChangePoints(observations: DailyObservation[]): DailyObservation[] {
   return changes;
 }
 
+async function markAttempt() {
+  await prisma.boiRateSyncState.upsert({
+    where: { id: 1 },
+    update: { lastFetchedAt: new Date() },
+    create: { id: 1, lastFetchedAt: new Date() },
+  });
+}
+
 export async function ensureBoiRates(): Promise<void> {
   try {
     const syncState = await prisma.boiRateSyncState.findUnique({
@@ -55,13 +63,13 @@ export async function ensureBoiRates(): Promise<void> {
     ) {
       return;
     }
+    await markAttempt();
     const response = await fetch(BOI_RATE_URL, {
       cache: "no-store",
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) return;
     const changes = toChangePoints(parseBoiCsv(await response.text()));
-    if (changes.length === 0) return;
     for (const change of changes) {
       await prisma.boiRate.upsert({
         where: { effectiveDate: change.date },
@@ -69,11 +77,6 @@ export async function ensureBoiRates(): Promise<void> {
         create: { effectiveDate: change.date, ratePct: change.ratePct },
       });
     }
-    await prisma.boiRateSyncState.upsert({
-      where: { id: 1 },
-      update: { lastFetchedAt: new Date() },
-      create: { id: 1, lastFetchedAt: new Date() },
-    });
   } catch {
     return;
   }
