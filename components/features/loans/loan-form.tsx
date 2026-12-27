@@ -13,7 +13,13 @@ import {
 import { monthIndex } from "@/lib/schemas/common";
 import { FormDialog } from "@/components/ui/form/form-dialog";
 import { LoanFormFields } from "./loan-form-fields";
-import { LoanTermSelections, LoanTypes, type LoanRow } from "./types";
+import {
+  LoanRateTypes,
+  LoanTermSelections,
+  LoanTypes,
+  type LoanRow,
+  type OfferRow,
+} from "./types";
 
 function resolveTotalPayments(values: LoanFormValues): number | null {
   if (values.type !== LoanTypes.Fixed) return null;
@@ -24,6 +30,7 @@ function resolveTotalPayments(values: LoanFormValues): number | null {
 
 function mapFormValuesToLoanInput(values: LoanFormValues): LoanInput {
   const isFixed = values.type === LoanTypes.Fixed;
+  const isPrime = !isFixed && values.rateType === LoanRateTypes.Prime;
   return {
     name: values.name,
     lender: values.lender.trim() || null,
@@ -33,7 +40,9 @@ function mapFormValuesToLoanInput(values: LoanFormValues): LoanInput {
     monthlyPayment: isFixed ? (values.monthlyPayment ?? null) : null,
     totalPayments: resolveTotalPayments(values),
     principal: isFixed ? null : (values.principal ?? null),
-    annualRatePct: isFixed ? null : (values.annualRatePct ?? null),
+    annualRatePct: isFixed || isPrime ? null : (values.annualRatePct ?? null),
+    rateType: isPrime ? LoanRateTypes.Prime : LoanRateTypes.Fixed,
+    spreadPct: isPrime ? (values.spreadPct ?? null) : null,
     termMonths: isFixed ? null : (values.termMonths ?? null),
     matchPattern: values.matchEnabled ? values.matchPattern : null,
     matchType: values.matchEnabled ? values.matchType : null,
@@ -46,22 +55,32 @@ export function LoanForm({
   open,
   onClose,
   loan,
+  currentBoiRatePct,
+  prefill,
+  onCreated,
 }: {
   open: boolean;
   onClose: () => void;
   loan?: LoanRow | null;
+  currentBoiRatePct: number | null;
+  prefill?: OfferRow | null;
+  onCreated?: () => void;
 }) {
   const { t } = useI18n();
   const now = new Date();
   const [pending, startTransition] = useTransition();
   const schema = useMemo(() => createLoanFormSchema(t), [t]);
   const isEditing = loan != null;
+  const seed = loan ?? (prefill ? { ...prefill, type: LoanTypes.Amortized } : null);
 
   function handleSubmit(values: LoanFormValues) {
     const loanInput = mapFormValuesToLoanInput(values);
     startTransition(async () => {
       if (loan) await updateLoan(loan.id, loanInput);
-      else await createLoan(loanInput);
+      else {
+        await createLoan(loanInput);
+        onCreated?.();
+      }
       toast.success(t.common.save);
       onClose();
     });
@@ -74,9 +93,9 @@ export function LoanForm({
       title={isEditing ? t.loans.edit : t.loans.add}
       schema={schema}
       defaultValues={{
-        name: loan?.name ?? "",
-        lender: loan?.lender ?? "",
-        type: loan?.type ?? LoanTypes.Fixed,
+        name: seed?.name ?? "",
+        lender: seed?.lender ?? "",
+        type: seed?.type ?? LoanTypes.Fixed,
         start: {
           year: loan?.startYear ?? now.getFullYear(),
           month: loan?.startMonth ?? now.getMonth() + 1,
@@ -88,19 +107,24 @@ export function LoanForm({
           year: now.getFullYear() + 1,
           month: now.getMonth() + 1,
         },
-        principal: loan?.principal ?? undefined,
-        annualRatePct: loan?.annualRatePct ?? undefined,
-        termMonths: loan?.termMonths ?? undefined,
+        principal: seed?.principal ?? undefined,
+        rateType: seed?.rateType ?? LoanRateTypes.Fixed,
+        annualRatePct: seed?.annualRatePct ?? undefined,
+        spreadPct: seed?.spreadPct ?? undefined,
+        termMonths: seed?.termMonths ?? undefined,
         matchEnabled: loan?.matchPattern != null,
         matchPattern: loan?.matchPattern ?? "",
         matchType: loan?.matchType ?? MatchTypes.Contains,
         matchAmount: loan?.matchAmount ?? undefined,
-        note: loan?.note ?? "",
+        note: seed?.note ?? "",
       }}
       onSubmit={handleSubmit}
       pending={pending}
     >
-      <LoanFormFields isEditing={isEditing} />
+      <LoanFormFields
+        isEditing={isEditing}
+        currentBoiRatePct={currentBoiRatePct}
+      />
     </FormDialog>
   );
 }

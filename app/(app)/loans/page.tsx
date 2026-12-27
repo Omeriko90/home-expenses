@@ -9,11 +9,13 @@ import {
   type MonthKey,
   type ScheduleEntry,
 } from "@/lib/loans";
+import { ensureBoiRates, getBoiRateChanges } from "@/lib/boi-rate";
 import { LoansView } from "@/components/features/loans/loans-view";
 import {
   SCHEDULE_HORIZON_ENTRIES,
   LoanTypes,
   type LoanRow,
+  type OfferRow,
 } from "@/components/features/loans/types";
 
 function trimSchedule(schedule: ScheduleEntry[], asOf: MonthKey): ScheduleEntry[] {
@@ -27,20 +29,41 @@ export default async function LoansPage() {
   const { householdId } = await requireUser();
   const debitDay = await getDebitDay(householdId);
   const asOf = currentBillingMonth(debitDay);
+  await ensureBoiRates();
 
-  const loans = await prisma.loan.findMany({
-    where: { householdId },
-    include: {
-      pauses: { orderBy: { createdAt: "asc" } },
-      events: { orderBy: { createdAt: "asc" } },
-      transactions: {
-        orderBy: { date: "desc" },
-        take: 12,
-        select: { id: true, date: true, businessName: true, amount: true },
+  const [loans, offers, rateHistory] = await Promise.all([
+    prisma.loan.findMany({
+      where: { householdId },
+      include: {
+        pauses: { orderBy: { createdAt: "asc" } },
+        events: { orderBy: { createdAt: "asc" } },
+        transactions: {
+          orderBy: { date: "desc" },
+          take: 12,
+          select: { id: true, date: true, businessName: true, amount: true },
+        },
       },
-    },
-    orderBy: { createdAt: "asc" },
-  });
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.loanOffer.findMany({
+      where: { householdId },
+      orderBy: { createdAt: "asc" },
+    }),
+    getBoiRateChanges(),
+  ]);
+
+  const offerRows: OfferRow[] = offers.map((offer) => ({
+    id: offer.id,
+    name: offer.name,
+    lender: offer.lender,
+    principal: Number(offer.principal),
+    termMonths: offer.termMonths,
+    rateType: offer.rateType,
+    annualRatePct:
+      offer.annualRatePct === null ? null : Number(offer.annualRatePct),
+    spreadPct: offer.spreadPct === null ? null : Number(offer.spreadPct),
+    note: offer.note,
+  }));
 
   const rows: LoanRow[] = loans.map((loan) => {
     const spec = toLoanSpec(loan);
@@ -52,6 +75,7 @@ export default async function LoansPage() {
       loan.pauses,
       toRepaymentEventSpecs(loan.events),
       asOf,
+      rateHistory,
     );
     const initialBalance =
       loan.type === LoanTypes.Fixed
@@ -76,6 +100,8 @@ export default async function LoansPage() {
       totalPayments: loan.totalPayments,
       principal,
       annualRatePct,
+      rateType: loan.rateType,
+      spreadPct: spec.spreadPct,
       termMonths: loan.termMonths,
       matchPattern: loan.matchPattern,
       matchType: loan.matchType,
@@ -102,6 +128,7 @@ export default async function LoansPage() {
         remainingBalance: computation.remainingBalance,
         payoffMonth: computation.payoffMonth,
         totalInterest: computation.totalInterest,
+        currentAnnualRatePct: computation.currentAnnualRatePct,
         derivedStatus: computation.derivedStatus,
         progress,
         schedule: trimSchedule(computation.schedule, asOf),
@@ -115,5 +142,12 @@ export default async function LoansPage() {
     };
   });
 
-  return <LoansView loans={rows} asOf={asOf} />;
+  return (
+    <LoansView
+      loans={rows}
+      offers={offerRows}
+      asOf={asOf}
+      rateHistory={rateHistory}
+    />
+  );
 }

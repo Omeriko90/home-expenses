@@ -1,14 +1,17 @@
 import type {
   DerivedLoanStatus,
   MonthKey,
+  RateChange,
   ScheduleEntry,
 } from "@/lib/loans";
 import type {
+  LoanRateTypeValue,
   LoanStatusValue,
   LoanTypeValue,
   RepaymentStrategyValue,
 } from "@/lib/schemas/loans";
 import {
+  LoanRateTypes,
   LoanStatuses,
   LoanTypes,
   LoanTermSelections,
@@ -18,12 +21,20 @@ import {
 export type {
   DerivedLoanStatus,
   MonthKey,
+  RateChange,
   ScheduleEntry,
+  LoanRateTypeValue,
   LoanStatusValue,
   LoanTypeValue,
   RepaymentStrategyValue,
 };
-export { LoanStatuses, LoanTypes, LoanTermSelections, RepaymentStrategies };
+export {
+  LoanRateTypes,
+  LoanStatuses,
+  LoanTypes,
+  LoanTermSelections,
+  RepaymentStrategies,
+};
 
 export const SCHEDULE_HORIZON_ENTRIES = 60;
 export const TIMELINE_MONTHS = 36;
@@ -60,6 +71,7 @@ export type LoanComputed = {
   remainingBalance: number;
   payoffMonth: MonthKey | null;
   totalInterest: number;
+  currentAnnualRatePct: number | null;
   derivedStatus: DerivedLoanStatus;
   progress: number;
   schedule: ScheduleEntry[];
@@ -77,6 +89,8 @@ export type LoanRow = {
   totalPayments: number | null;
   principal: number | null;
   annualRatePct: number | null;
+  rateType: LoanRateTypeValue;
+  spreadPct: number | null;
   termMonths: number | null;
   matchPattern: string | null;
   matchType: LoanMatchType | null;
@@ -86,6 +100,18 @@ export type LoanRow = {
   events: RepaymentRow[];
   computed: LoanComputed;
   linkedTransactions: LinkedTransaction[];
+};
+
+export type OfferRow = {
+  id: string;
+  name: string;
+  lender: string | null;
+  principal: number;
+  termMonths: number;
+  rateType: LoanRateTypeValue;
+  annualRatePct: number | null;
+  spreadPct: number | null;
+  note: string | null;
 };
 
 export function formatMonthKey(year: number, month: number): string {

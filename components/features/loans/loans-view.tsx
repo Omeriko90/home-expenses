@@ -31,9 +31,12 @@ import {
   type LoanRow,
   type LoanStatusValue,
   type MonthKey,
+  type OfferRow,
   type PauseRow,
+  type RateChange,
   type RepaymentRow,
 } from "./types";
+import { OffersSection } from "./offers-section";
 
 function lastPayoffValue(
   activeLoans: LoanRow[],
@@ -53,11 +56,16 @@ function lastPayoffValue(
 
 export function LoansView({
   loans,
+  offers,
   asOf,
+  rateHistory,
 }: {
   loans: LoanRow[];
+  offers: OfferRow[];
   asOf: MonthKey;
+  rateHistory: RateChange[];
 }) {
+  const currentBoiRatePct = rateHistory.at(-1)?.boiRatePct ?? null;
   const { t } = useI18n();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<LoanRow | null>(null);
@@ -207,6 +215,13 @@ export function LoansView({
         )
       )}
 
+      <OffersSection
+        offers={offers}
+        asOf={asOf}
+        rateHistory={rateHistory}
+        currentBoiRatePct={currentBoiRatePct}
+      />
+
       {archivedLoans.length > 0 && (
         <ArchivedLoans
           loans={archivedLoans}
@@ -216,7 +231,12 @@ export function LoansView({
       )}
 
       {formOpen && (
-        <LoanForm open onClose={() => setFormOpen(false)} loan={editing} />
+        <LoanForm
+          open
+          onClose={() => setFormOpen(false)}
+          loan={editing}
+          currentBoiRatePct={currentBoiRatePct}
+        />
       )}
       {pauseTarget && (
         <PauseDialog
@@ -234,6 +254,7 @@ export function LoansView({
           loan={repaymentTarget.loan}
           editing={repaymentTarget.event}
           asOf={asOf}
+          rateHistory={rateHistory}
         />
       )}
       {loanToDelete && (
