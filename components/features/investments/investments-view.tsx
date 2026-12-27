@@ -104,19 +104,23 @@ export function InvestmentsView({
       onValueChange={(value) => setTab(value as typeof tab)}
       items={groupTabs}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <Select
             value={typeFilter ?? "all"}
             onValueChange={(value) =>
               setTypeFilter(value === "all" ? null : value)
             }
-            className="w-44"
+            className="min-w-0 flex-1 sm:w-44 sm:flex-none"
             options={[
               { value: "all", label: t.investments.allTypes },
               ...usedTypes.map((type) => ({ value: type, label: type })),
             ]}
           />
-          <YearSelect year={year} years={years} />
+          <YearSelect
+            year={year}
+            years={years}
+            className="w-auto min-w-0 flex-1 sm:w-28 sm:flex-none"
+          />
         </div>
       }
     />
