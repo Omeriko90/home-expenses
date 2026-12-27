@@ -18,6 +18,8 @@ function fixedLoan(partial: Partial<LoanSpec> = {}): LoanSpec {
     totalPayments: 12,
     principal: null,
     annualRatePct: null,
+    rateType: "FIXED",
+    spreadPct: null,
     termMonths: null,
     ...partial,
   };
@@ -33,9 +35,20 @@ function amortizedLoan(partial: Partial<LoanSpec> = {}): LoanSpec {
     totalPayments: null,
     principal: 100000,
     annualRatePct: 5,
+    rateType: "FIXED",
+    spreadPct: null,
     termMonths: 60,
     ...partial,
   };
+}
+
+function primeLoan(partial: Partial<LoanSpec> = {}): LoanSpec {
+  return amortizedLoan({
+    annualRatePct: null,
+    rateType: "PRIME",
+    spreadPct: 0.5,
+    ...partial,
+  });
 }
 
 const asOf = { year: 2026, month: 3 };
@@ -270,5 +283,136 @@ describe("derived status", () => {
     expect(result.derivedStatus).toBe("active");
     expect(result.currentMonthlyPayment).toBe(0);
     expect(result.remainingBalance).toBe(12000);
+  });
+});
+
+describe("computeLoan PRIME", () => {
+  const history = [{ year: 2026, month: 1, boiRatePct: 3 }];
+
+  it("uses prime margin plus spread with no history", () => {
+    const result = computeLoan(primeLoan(), [], [], asOf);
+    expect(result.currentAnnualRatePct).toBe(2);
+    expect(result.currentMonthlyPayment).toBe(
+      spitzerMonthlyPayment(100000, 2, 60),
+    );
+  });
+
+  it("starts at spitzer payment for the start-month rate", () => {
+    const result = computeLoan(primeLoan(), [], [], asOf, history);
+    expect(result.currentAnnualRatePct).toBe(5);
+    expect(result.currentMonthlyPayment).toBe(
+      spitzerMonthlyPayment(100000, 5, 60),
+    );
+    expect(result.schedule).toHaveLength(60);
+    expect(result.payoffMonth).toEqual({ year: 2030, month: 12 });
+  });
+
+  it("matches the fixed-rate schedule when the rate never changes", () => {
+    const prime = computeLoan(primeLoan(), [], [], asOf, history);
+    const fixed = computeLoan(amortizedLoan(), [], [], asOf);
+    expect(prime.schedule).toEqual(fixed.schedule);
+    expect(prime.totalInterest).toBe(fixed.totalInterest);
+  });
+
+  it("keeps the payoff month and steps the payment on a rate change", () => {
+    const changed = [
+      ...history,
+      { year: 2027, month: 1, boiRatePct: 4 },
+    ];
+    const result = computeLoan(primeLoan(), [], [], asOf, changed);
+    const fixed = computeLoan(amortizedLoan(), [], [], asOf);
+    expect(result.payoffMonth).toEqual(fixed.payoffMonth);
+    expect(result.schedule.slice(0, 12)).toEqual(fixed.schedule.slice(0, 12));
+    const before = result.schedule[11].payment;
+    const after = result.schedule[12].payment;
+    expect(after).toBeGreaterThan(before);
+    expect(result.totalInterest).toBeGreaterThan(fixed.totalInterest);
+    const lastEntry = result.schedule[result.schedule.length - 1];
+    expect(lastEntry.balanceAfter).toBe(0);
+  });
+
+  it("uses the latest known rate past the end of history", () => {
+    const early = [{ year: 2020, month: 1, boiRatePct: 3 }];
+    const result = computeLoan(primeLoan(), [], [], asOf, early);
+    expect(result.currentAnnualRatePct).toBe(5);
+    expect(result.currentMonthlyPayment).toBe(
+      spitzerMonthlyPayment(100000, 5, 60),
+    );
+  });
+
+  it("supports a negative spread", () => {
+    const result = computeLoan(
+      primeLoan({ spreadPct: -0.4 }),
+      [],
+      [],
+      asOf,
+      history,
+    );
+    expect(result.currentAnnualRatePct).toBe(4.1);
+  });
+
+  it("clamps a deeply negative spread to a zero rate", () => {
+    const result = computeLoan(
+      primeLoan({ spreadPct: -10 }),
+      [],
+      [],
+      asOf,
+      history,
+    );
+    expect(result.currentAnnualRatePct).toBe(0);
+    expect(result.currentMonthlyPayment).toBeCloseTo(100000 / 60, 1);
+    expect(result.payoffMonth).not.toBeNull();
+    expect(result.totalInterest).toBe(0);
+  });
+
+  it("composes a rate change with a pause", () => {
+    const changed = [
+      ...history,
+      { year: 2026, month: 7, boiRatePct: 4 },
+    ];
+    const pause: LoanPauseSpec = {
+      startYear: 2026,
+      startMonth: 6,
+      endYear: 2026,
+      endMonth: 8,
+    };
+    const result = computeLoan(primeLoan(), [pause], [], asOf, changed);
+    const pausedEntries = result.schedule.filter((entry) => entry.paused);
+    expect(pausedEntries).toHaveLength(3);
+    expect(pausedEntries.every((entry) => entry.payment === 0)).toBe(true);
+    const septemberEntry = result.schedule.find(
+      (entry) => entry.year === 2026 && entry.month === 9,
+    );
+    const mayEntry = result.schedule.find(
+      (entry) => entry.year === 2026 && entry.month === 5,
+    );
+    expect(septemberEntry!.payment).toBeGreaterThan(mayEntry!.payment);
+    const lastEntry = result.schedule[result.schedule.length - 1];
+    expect(lastEntry.balanceAfter).toBe(0);
+  });
+
+  it("recomputes repayment events at the month's actual rate", () => {
+    const changed = [
+      ...history,
+      { year: 2026, month: 6, boiRatePct: 4 },
+    ];
+    const event: RepaymentEventSpec = {
+      year: 2026,
+      month: 6,
+      amount: 20000,
+      strategy: "REDUCE_PAYMENT",
+      newRemainingPayments: null,
+    };
+    const result = computeLoan(primeLoan(), [], [event], asOf, changed);
+    expect(result.payoffMonth).toEqual({ year: 2030, month: 12 });
+    const julyEntry = result.schedule.find(
+      (entry) => entry.year === 2026 && entry.month === 7,
+    );
+    const mayEntry = result.schedule.find(
+      (entry) => entry.year === 2026 && entry.month === 5,
+    );
+    expect(julyEntry!.payment).toBeLessThan(mayEntry!.payment);
+    const lastEntry = result.schedule[result.schedule.length - 1];
+    expect(lastEntry.balanceAfter).toBe(0);
   });
 });

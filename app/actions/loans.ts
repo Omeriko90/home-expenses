@@ -13,13 +13,17 @@ import {
   toLoanSpec,
   toRepaymentEventSpecs,
 } from "@/lib/loans";
+import { getBoiRateChanges } from "@/lib/boi-rate";
 import {
   loanSchema,
+  loanOfferSchema,
   loanPauseSchema,
   repaymentEventSchema,
+  LoanRateTypes,
   LoanStatuses,
   LoanTypes,
   type LoanInput,
+  type LoanOfferInput,
   type LoanPauseInput,
   type RepaymentEventInput,
   type LoanStatusValue,
@@ -59,7 +63,7 @@ function eventBeforeLoanStart(
 }
 
 async function syncLoanScheduleStatus(loanId: string, householdId: string) {
-  const [loan, debitDay] = await Promise.all([
+  const [loan, debitDay, rateHistory] = await Promise.all([
     prisma.loan.findFirst({
       where: { id: loanId, householdId },
       include: {
@@ -68,6 +72,7 @@ async function syncLoanScheduleStatus(loanId: string, householdId: string) {
       },
     }),
     getDebitDay(householdId),
+    getBoiRateChanges(),
   ]);
   if (!loan || loan.status === LoanStatuses.Closed) return;
   const asOf = currentBillingMonth(debitDay);
@@ -76,6 +81,7 @@ async function syncLoanScheduleStatus(loanId: string, householdId: string) {
     loan.pauses,
     toRepaymentEventSpecs(loan.events),
     asOf,
+    rateHistory,
   );
   const paidOff =
     payoffMonth !== null &&
@@ -91,6 +97,7 @@ async function syncLoanScheduleStatus(loanId: string, householdId: string) {
 
 function mapInputToLoanData(input: LoanInput) {
   const isFixed = input.type === LoanTypes.Fixed;
+  const isPrime = !isFixed && input.rateType === LoanRateTypes.Prime;
   const hasRule = input.matchPattern != null;
   return {
     name: input.name,
@@ -101,7 +108,9 @@ function mapInputToLoanData(input: LoanInput) {
     monthlyPayment: isFixed ? input.monthlyPayment : null,
     totalPayments: isFixed ? input.totalPayments : null,
     principal: isFixed ? null : input.principal,
-    annualRatePct: isFixed ? null : input.annualRatePct,
+    annualRatePct: isFixed || isPrime ? null : input.annualRatePct,
+    rateType: isPrime ? LoanRateTypes.Prime : LoanRateTypes.Fixed,
+    spreadPct: isPrime ? input.spreadPct : null,
     termMonths: isFixed ? null : input.termMonths,
     matchPattern: hasRule ? input.matchPattern : null,
     matchType: hasRule ? input.matchType : null,
@@ -290,6 +299,54 @@ export async function deleteRepaymentEvent(id: string) {
   await prisma.loanRepaymentEvent.delete({ where: { id } });
   await syncLoanScheduleStatus(event.loanId, householdId);
   revalidateLoanPages();
+  return { ok: true as const };
+}
+
+function mapInputToOfferData(input: LoanOfferInput) {
+  const isPrime = input.rateType === LoanRateTypes.Prime;
+  return {
+    name: input.name,
+    lender: input.lender || null,
+    principal: input.principal,
+    termMonths: input.termMonths,
+    rateType: input.rateType,
+    annualRatePct: isPrime ? null : input.annualRatePct,
+    spreadPct: isPrime ? input.spreadPct : null,
+    note: input.note || null,
+  };
+}
+
+export async function createLoanOffer(rawInput: LoanOfferInput) {
+  const { householdId } = await requireUser();
+  const input = loanOfferSchema.parse(rawInput);
+  await prisma.loanOffer.create({
+    data: { ...mapInputToOfferData(input), householdId },
+  });
+  revalidatePath("/loans");
+  return { ok: true as const };
+}
+
+export async function updateLoanOffer(id: string, rawInput: LoanOfferInput) {
+  const { householdId } = await requireUser();
+  idSchema.parse(id);
+  const input = loanOfferSchema.parse(rawInput);
+  const { count } = await prisma.loanOffer.updateMany({
+    where: { id, householdId },
+    data: mapInputToOfferData(input),
+  });
+  if (count === 0) throw new Error("Offer not found");
+  revalidatePath("/loans");
+  return { ok: true as const };
+}
+
+export async function deleteLoanOffer(id: string) {
+  const { householdId } = await requireUser();
+  idSchema.parse(id);
+  const { count } = await prisma.loanOffer.deleteMany({
+    where: { id, householdId },
+  });
+  if (count === 0) throw new Error("Offer not found");
+  revalidatePath("/loans");
   return { ok: true as const };
 }
 

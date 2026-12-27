@@ -10,6 +10,7 @@ import {
   type DerivedLoanStatus,
 } from "@/lib/loans";
 import { LoanStatuses } from "@/lib/schemas/loans";
+import { getBoiRateChanges } from "@/lib/boi-rate";
 
 export const BASELINE_WINDOW_MONTHS = 6;
 export const VERDICT_FITS_MAX = 0.85;
@@ -264,7 +265,7 @@ export async function getForecast(
   const rangeYears = [...new Set(months.map((month) => month.year))];
   const windowMonths = completedWindowMonths(currentMonth);
 
-  const [categories, windowRows, budgets, dbItems, dbLoans] = await Promise.all([
+  const [categories, windowRows, budgets, dbItems, dbLoans, rateHistory] = await Promise.all([
     prisma.category.findMany({
       where: { type: "EXPENSE", householdId },
       select: { id: true, name: true },
@@ -299,6 +300,7 @@ export async function getForecast(
       },
       orderBy: { createdAt: "asc" },
     }),
+    getBoiRateChanges(),
   ]);
 
   const categoryNames = new Map(
@@ -360,6 +362,7 @@ export async function getForecast(
       loan.pauses,
       toRepaymentEventSpecs(loan.events),
       currentMonth,
+      rateHistory,
     );
     return {
       id: loan.id,
