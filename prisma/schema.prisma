@@ -44,6 +44,9 @@ enum GoalLinkKind {
   NONE
   CATEGORY
   INVESTMENT_TOTAL
+  BUDGET_CAP
+  NET_WORTH_GROWTH
+  DEPOSITS
 }
 
 enum PlannedItemType {
@@ -409,6 +412,7 @@ model Goal {
 
   // NUMERIC
   targetAmount  Decimal?     @db.Decimal(14, 2)
+  targetPercent Decimal?     @db.Decimal(6, 2)
   currentAmount Decimal?     @db.Decimal(14, 2)
   linkKind      GoalLinkKind @default(NONE)
 
