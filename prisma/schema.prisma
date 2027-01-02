@@ -380,6 +380,7 @@ model Holding {
   instrument String // מכשיר (name)
   house      String // בית השקעות
   type       String   @default("") // סוג (קרן השתלמות, פנסיה, 401k...)
+  closedYear Int?
   createdAt  DateTime @default(now())
 
   portfolioId String
