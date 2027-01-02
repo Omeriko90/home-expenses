@@ -26,3 +26,19 @@ export function groupHoldingsByType(holdings: Holding[]): HoldingTypeGroup[] {
       return b.sum - a.sum;
     });
 }
+
+export type SnapshotLike = { year: number; value: number };
+
+export function holdingValueForYear(
+  snapshots: SnapshotLike[],
+  year: number,
+  closedYear: number | null,
+): number {
+  if (closedYear !== null && year >= closedYear) return 0;
+  let best: SnapshotLike | null = null;
+  for (const s of snapshots) {
+    if (s.year > year) continue;
+    if (!best || s.year > best.year) best = s;
+  }
+  return best ? best.value : 0;
+}
