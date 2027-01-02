@@ -4,9 +4,9 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { useI18n } from "@/lib/i18n/context";
 import { GoalTypes, GoalLinkKinds } from "@/lib/schemas/goals";
 import { TextField } from "@/components/ui/form/text-field";
-import { TextareaField } from "@/components/ui/form/textarea-field";
 import { MoneyField } from "@/components/ui/form/money-field";
 import { SelectField } from "@/components/ui/form/select-field";
+import { MilestonesField } from "./milestones-field";
 import type { GoalCategory } from "./types";
 
 export function GoalFormFields({
@@ -87,12 +87,7 @@ export function GoalFormFields({
             )}
         </>
       ) : (
-        <TextareaField
-          name="milestonesText"
-          label={t.goals.milestone}
-          hint={t.goals.addMilestone}
-          rows={4}
-        />
+        <MilestonesField />
       )}
 
       <TextField name="note" label={t.transactions.note} />

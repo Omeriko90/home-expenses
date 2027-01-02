@@ -59,10 +59,9 @@ export function GoalForm({
           : null,
       milestones:
         values.type === GoalTypes.Checklist
-          ? values.milestonesText
-              .split("\n")
-              .map((milestone) => milestone.trim())
-              .filter(Boolean)
+          ? values.milestones
+              .map((m) => ({ id: m.id, title: m.title.trim() }))
+              .filter((m) => m.title)
           : undefined,
     };
     startTransition(async () => {
@@ -87,9 +86,10 @@ export function GoalForm({
         target: editing?.target ?? undefined,
         current: editing?.current ?? undefined,
         targetPercent: editing?.targetPercent ?? undefined,
-        milestonesText:
-          editing?.milestones.map((milestone) => milestone.title).join("\n") ??
-          "",
+        milestones: editing?.milestones.map((m) => ({
+          id: m.id,
+          title: m.title,
+        })) ?? [{ title: "" }],
         note: editing?.note ?? "",
       }}
       onSubmit={handleSubmit}

@@ -39,7 +39,9 @@ export const goalSchema = z.object({
     ])
     .default(GoalLinkKinds.None),
   linkCategoryId: z.string().optional().nullable(),
-  milestones: z.array(z.string()).optional(),
+  milestones: z
+    .array(z.object({ id: z.string().optional(), title: z.string().max(200) }))
+    .optional(),
 });
 
 export type GoalInput = z.infer<typeof goalSchema>;
@@ -64,7 +66,9 @@ export function createGoalFormSchema(t?: Dictionary) {
         (v) => (v === "" || v == null ? undefined : Number(v)),
         z.number().optional(),
       ),
-      milestonesText: z.string(),
+      milestones: z.array(
+        z.object({ id: z.string().optional(), title: z.string() }),
+      ),
       note: z.string().max(500),
     })
     .superRefine((v, ctx) => {
@@ -104,6 +108,16 @@ export function createGoalFormSchema(t?: Dictionary) {
         ctx.addIssue({
           code: "custom",
           path: ["linkCategoryId"],
+          message: t?.errors.required ?? "Required",
+        });
+      }
+      if (
+        v.type === GoalTypes.Checklist &&
+        !v.milestones.some((m) => m.title.trim())
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["milestones"],
           message: t?.errors.required ?? "Required",
         });
       }
