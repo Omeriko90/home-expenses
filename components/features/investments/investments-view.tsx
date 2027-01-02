@@ -87,6 +87,7 @@ export function InvestmentsView({
                 key={portfolio.id}
                 portfolio={portfolio}
                 year={year}
+                years={years}
                 typeFilter={typeFilter}
                 typeOptions={typeOptions}
                 investmentCategories={investmentCategories}

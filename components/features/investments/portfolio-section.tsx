@@ -10,6 +10,7 @@ import {
   createDeposit,
   updateDeposit,
   deleteDeposit,
+  reopenHolding,
 } from "@/app/actions/investments";
 import type { AutocompleteOption } from "@/components/shared/autocomplete";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -24,6 +25,7 @@ import {
 import { HoldingForm, type Holding } from "./holding-form";
 import { HoldingsAccordion } from "./holdings-accordion";
 import { PortfolioDeposits } from "./portfolio-deposits";
+import { CloseHoldingDialog } from "./close-holding-dialog";
 
 const PortfolioTab = {
   Holdings: "holdings",
@@ -34,6 +36,7 @@ type PortfolioTab = (typeof PortfolioTab)[keyof typeof PortfolioTab];
 export function PortfolioSection({
   portfolio,
   year,
+  years,
   typeFilter,
   typeOptions,
   investmentCategories,
@@ -41,6 +44,7 @@ export function PortfolioSection({
 }: {
   portfolio: PortfolioSummary;
   year: number;
+  years: number[];
   typeFilter: string | null;
   typeOptions: AutocompleteOption[];
   investmentCategories: TxCategory[];
@@ -53,6 +57,7 @@ export function PortfolioSection({
     editing: Holding | null;
   }>({ open: false, editing: null });
   const [toDelete, setToDelete] = useState<Holding | null>(null);
+  const [toClose, setToClose] = useState<Holding | null>(null);
   const [depositForm, setDepositForm] = useState<{
     open: boolean;
     editing: TxRow | null;
@@ -81,6 +86,13 @@ export function PortfolioSection({
       await deleteDeposit(depositToDelete.id);
       toast.success(t.common.delete);
       setDepositToDelete(null);
+    });
+  }
+
+  function handleReopen(holding: Holding) {
+    startTransition(async () => {
+      await reopenHolding(holding.id);
+      toast.success(t.common.save);
     });
   }
 
@@ -129,6 +141,8 @@ export function PortfolioSection({
                     setHoldingForm({ open: true, editing: holding })
                   }
                   onDelete={setToDelete}
+                  onClose={setToClose}
+                  onReopen={handleReopen}
                 />
               ),
           },
@@ -198,6 +212,15 @@ export function PortfolioSection({
           description={depositToDelete.businessName}
           onConfirm={handleDeleteDeposit}
           loading={pending}
+        />
+      )}
+      {toClose && (
+        <CloseHoldingDialog
+          open
+          onClose={() => setToClose(null)}
+          holding={toClose}
+          year={year}
+          years={years}
         />
       )}
     </div>

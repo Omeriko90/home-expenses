@@ -1,9 +1,11 @@
 "use client";
 
+import { Archive, ArchiveRestore } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 import { formatMoney } from "@/lib/utils";
 import { groupHoldingsByType } from "@/lib/investments";
 import { EditDeleteActions } from "@/components/shared/edit-delete-actions";
+import { IconButton } from "@/components/shared/icon-button";
 import { Accordion } from "@/components/ui/accordion/Accordion";
 import { Table, type TableColumn } from "@/components/ui/table/Table";
 import type { Holding } from "./holding-form";
@@ -12,10 +14,14 @@ export function HoldingsAccordion({
   holdings,
   onEdit,
   onDelete,
+  onClose,
+  onReopen,
 }: {
   holdings: Holding[];
   onEdit: (h: Holding) => void;
   onDelete: (h: Holding) => void;
+  onClose: (h: Holding) => void;
+  onReopen: (h: Holding) => void;
 }) {
   const { t } = useI18n();
 
@@ -42,12 +48,29 @@ export function HoldingsAccordion({
       cell: (h) => formatMoney(h.value),
     },
     {
-      headClassName: "w-20",
+      headClassName: "w-28",
       cell: (h) => (
-        <EditDeleteActions
-          onEdit={() => onEdit(h)}
-          onDelete={() => onDelete(h)}
-        />
+        <span className="flex items-center justify-end gap-1">
+          {h.closedYear === null ? (
+            <IconButton
+              label={t.investments.closeHolding}
+              onClick={() => onClose(h)}
+            >
+              <Archive />
+            </IconButton>
+          ) : (
+            <IconButton
+              label={t.investments.reopenHolding}
+              onClick={() => onReopen(h)}
+            >
+              <ArchiveRestore />
+            </IconButton>
+          )}
+          <EditDeleteActions
+            onEdit={() => onEdit(h)}
+            onDelete={() => onDelete(h)}
+          />
+        </span>
       ),
     },
   ];
