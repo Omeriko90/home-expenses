@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { idSchema } from "@/lib/validate";
 import { goalSchema, type GoalInput } from "@/lib/schemas/goals";
+import { diffMilestones } from "@/lib/goal-milestones";
 
 export type { GoalInput };
 
@@ -53,8 +54,8 @@ export async function createGoal(input: GoalInput) {
         d.type === "CHECKLIST" && d.milestones
           ? {
               create: d.milestones
-                .filter((m) => m.trim())
-                .map((title) => ({ title: title.trim() })),
+                .filter((m) => m.title.trim())
+                .map((m) => ({ title: m.title.trim() })),
             }
           : undefined,
     },
@@ -70,30 +71,66 @@ export async function updateGoal(id: string, input: GoalInput) {
   if (d.linkKind === "CATEGORY" && d.linkCategoryId) {
     await assertCategoryInHousehold(d.linkCategoryId, householdId);
   }
-  await prisma.goal.update({
+  const existing = await prisma.goal.findFirst({
     where: { id, householdId },
-    data: {
-      title: d.title,
-      year: d.year,
-      note: d.note ?? null,
-      targetAmount:
-        d.type === "NUMERIC" &&
-        d.linkKind !== "BUDGET_CAP" &&
-        d.linkKind !== "NET_WORTH_GROWTH"
-          ? (d.targetAmount ?? 0)
-          : null,
-      targetPercent:
-        d.type === "NUMERIC" && d.linkKind === "NET_WORTH_GROWTH"
-          ? (d.targetPercent ?? 0)
-          : null,
-      currentAmount:
-        d.type === "NUMERIC" && d.linkKind === "NONE"
-          ? (d.currentAmount ?? 0)
-          : null,
-      linkKind: d.type === "NUMERIC" ? d.linkKind : "NONE",
-      linkCategoryId: d.linkKind === "CATEGORY" ? (d.linkCategoryId ?? null) : null,
-    },
+    select: { type: true, milestones: { select: { id: true, title: true } } },
   });
+  if (!existing) return { error: "notFound" as const };
+  const diff =
+    existing.type === "CHECKLIST"
+      ? diffMilestones(existing.milestones, d.milestones ?? [])
+      : null;
+  await prisma.$transaction([
+    prisma.goal.update({
+      where: { id, householdId },
+      data: {
+        title: d.title,
+        year: d.year,
+        note: d.note ?? null,
+        targetAmount:
+          d.type === "NUMERIC" &&
+          d.linkKind !== "BUDGET_CAP" &&
+          d.linkKind !== "NET_WORTH_GROWTH"
+            ? (d.targetAmount ?? 0)
+            : null,
+        targetPercent:
+          d.type === "NUMERIC" && d.linkKind === "NET_WORTH_GROWTH"
+            ? (d.targetPercent ?? 0)
+            : null,
+        currentAmount:
+          d.type === "NUMERIC" && d.linkKind === "NONE"
+            ? (d.currentAmount ?? 0)
+            : null,
+        linkKind: d.type === "NUMERIC" ? d.linkKind : "NONE",
+        linkCategoryId:
+          d.linkKind === "CATEGORY" ? (d.linkCategoryId ?? null) : null,
+      },
+    }),
+    ...(diff
+      ? [
+          ...(diff.toDelete.length
+            ? [
+                prisma.goalMilestone.deleteMany({
+                  where: { id: { in: diff.toDelete }, goalId: id },
+                }),
+              ]
+            : []),
+          ...diff.toUpdate.map((m) =>
+            prisma.goalMilestone.update({
+              where: { id: m.id, goalId: id },
+              data: { title: m.title },
+            }),
+          ),
+          ...(diff.toCreate.length
+            ? [
+                prisma.goalMilestone.createMany({
+                  data: diff.toCreate.map((m) => ({ goalId: id, title: m.title })),
+                }),
+              ]
+            : []),
+        ]
+      : []),
+  ]);
   revalidatePath("/goals");
   return { ok: true as const };
 }
