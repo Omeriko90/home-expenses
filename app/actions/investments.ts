@@ -170,3 +170,26 @@ export async function createPortfolio(name: string, group: "MAIN" | "KIDS") {
   revalidatePath("/investments");
   return { ok: true as const };
 }
+
+export async function closeHolding(holdingId: string, year: number) {
+  const { householdId } = await requireUser();
+  idSchema.parse(holdingId);
+  z.number().int().min(2000).max(2100).parse(year);
+  await prisma.holding.update({
+    where: { id: holdingId, portfolio: { householdId } },
+    data: { closedYear: year },
+  });
+  revalidatePath("/investments");
+  return { ok: true as const };
+}
+
+export async function reopenHolding(holdingId: string) {
+  const { householdId } = await requireUser();
+  idSchema.parse(holdingId);
+  await prisma.holding.update({
+    where: { id: holdingId, portfolio: { householdId } },
+    data: { closedYear: null },
+  });
+  revalidatePath("/investments");
+  return { ok: true as const };
+}

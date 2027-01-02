@@ -226,6 +226,9 @@ const he = {
       chartByType: "שווי לפי סוג",
       holdings: "אחזקות",
       totalValue: "שווי כולל",
+      closeHolding: "סימון כסגור/נמכר",
+      reopenHolding: "ביטול סגירה",
+      closedIn: "נסגר ב־{year}",
     },
     goals: {
       title: "יעדים",
@@ -780,6 +783,9 @@ const en: Dictionary = {
       chartByType: "Value by type",
       holdings: "holdings",
       totalValue: "Total value",
+      closeHolding: "Mark as closed/sold",
+      reopenHolding: "Undo close",
+      closedIn: "Closed in {year}",
     },
     goals: {
       title: "Goals",

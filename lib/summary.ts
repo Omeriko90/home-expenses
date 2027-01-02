@@ -2,6 +2,7 @@ import type { PortfolioGroup } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { yoyPercent } from "@/lib/utils";
 import { currentBillingMonth } from "@/lib/billing";
+import { holdingValueForYear } from "@/lib/investments";
 
 export type PortfolioSummary = {
   id: string;
@@ -19,6 +20,7 @@ export type PortfolioSummary = {
     instrument: string;
     house: string;
     type: string;
+    closedYear: number | null;
     value: number;
     prevValue: number;
   }[];
@@ -52,21 +54,29 @@ export async function getPortfolioSummaries(
   return portfolios.map((p) => {
     let value = 0;
     let prevValue = 0;
-    const holdings = p.holdings.map((h) => {
-      const cur = h.snapshots.find((s) => s.year === year);
-      const prev = h.snapshots.find((s) => s.year === year - 1);
-      value += cur ? Number(cur.value) : 0;
-      prevValue += prev ? Number(prev.value) : 0;
-      return {
-        id: h.id,
-        channel: h.channel,
-        instrument: h.instrument,
-        house: h.house,
-        type: h.type,
-        value: cur ? Number(cur.value) : 0,
-        prevValue: prev ? Number(prev.value) : 0,
-      };
-    });
+    const holdings: PortfolioSummary["holdings"] = [];
+    for (const h of p.holdings) {
+      const snaps = h.snapshots.map((s) => ({
+        year: s.year,
+        value: Number(s.value),
+      }));
+      const cur = holdingValueForYear(snaps, year, h.closedYear);
+      const prev = holdingValueForYear(snaps, year - 1, h.closedYear);
+      value += cur;
+      prevValue += prev;
+      if (h.closedYear === null || year < h.closedYear) {
+        holdings.push({
+          id: h.id,
+          channel: h.channel,
+          instrument: h.instrument,
+          house: h.house,
+          type: h.type,
+          closedYear: h.closedYear,
+          value: cur,
+          prevValue: prev,
+        });
+      }
+    }
     const deposits = depositsByPortfolio.get(p.id) ?? 0;
     const change = value - prevValue;
     return {
@@ -274,30 +284,42 @@ export type YearlyInvestmentTotal = {
 export async function getYearlyInvestmentTotals(
   householdId: string,
 ): Promise<YearlyInvestmentTotal[]> {
-  const snapshots = await prisma.holdingSnapshot.findMany({
-    where: { holding: { portfolio: { householdId, archived: false } } },
+  const holdings = await prisma.holding.findMany({
+    where: { portfolio: { householdId, archived: false } },
     select: {
-      year: true,
-      value: true,
-      holding: { select: { type: true, portfolio: { select: { group: true } } } },
+      type: true,
+      closedYear: true,
+      portfolio: { select: { group: true } },
+      snapshots: { select: { year: true, value: true } },
     },
   });
 
+  const allYears = holdings.flatMap((h) => h.snapshots.map((s) => s.year));
+  if (allYears.length === 0) return [];
+  const minYear = Math.min(...allYears);
+  const maxYear = Math.max(...allYears, new Date().getFullYear());
+
   const totals = new Map<string, YearlyInvestmentTotal>();
-  for (const s of snapshots) {
-    const key = `${s.year}:${s.holding.type}:${s.holding.portfolio.group}`;
-    const row = totals.get(key) ?? {
-      year: s.year,
-      type: s.holding.type,
-      group: s.holding.portfolio.group,
-      total: 0,
-    };
-    row.total += Number(s.value);
-    totals.set(key, row);
+  for (let year = minYear; year <= maxYear; year++) {
+    for (const h of holdings) {
+      const value = holdingValueForYear(
+        h.snapshots.map((s) => ({ year: s.year, value: Number(s.value) })),
+        year,
+        h.closedYear,
+      );
+      if (value === 0) continue;
+      const key = `${year}:${h.type}:${h.portfolio.group}`;
+      const row = totals.get(key) ?? {
+        year,
+        type: h.type,
+        group: h.portfolio.group,
+        total: 0,
+      };
+      row.total += value;
+      totals.set(key, row);
+    }
   }
-  return [...totals.values()]
-    .filter((r) => r.total !== 0)
-    .sort((a, b) => a.year - b.year);
+  return [...totals.values()].sort((a, b) => a.year - b.year);
 }
 
 /** Total of current investment value across all portfolios for a year. */
