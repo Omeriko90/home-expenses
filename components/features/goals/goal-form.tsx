@@ -38,7 +38,15 @@ export function GoalForm({
       type: values.type,
       note: values.note.trim() || null,
       targetAmount:
-        values.type === GoalTypes.Numeric ? (values.target ?? 0) : null,
+        values.type === GoalTypes.Numeric &&
+        values.linkKind !== GoalLinkKinds.BudgetCap &&
+        values.linkKind !== GoalLinkKinds.NetWorthGrowth
+          ? (values.target ?? 0)
+          : null,
+      targetPercent:
+        values.linkKind === GoalLinkKinds.NetWorthGrowth
+          ? (values.targetPercent ?? 0)
+          : null,
       currentAmount:
         values.type === GoalTypes.Numeric &&
         values.linkKind === GoalLinkKinds.None
@@ -78,6 +86,7 @@ export function GoalForm({
         linkCategoryId: editing?.linkCategoryId ?? "",
         target: editing?.target ?? undefined,
         current: editing?.current ?? undefined,
+        targetPercent: editing?.targetPercent ?? undefined,
         milestonesText:
           editing?.milestones.map((milestone) => milestone.title).join("\n") ??
           "",
