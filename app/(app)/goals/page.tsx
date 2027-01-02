@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { getPlanningYear, getYears, resolveYear, withYear } from "@/lib/years";
-import { getInvestmentTotal } from "@/lib/summary";
+import { getGoalContext, toGoalLike } from "@/lib/goals";
+import { resolveGoalProgress } from "@/lib/goal-progress";
 import { requireUser } from "@/lib/session";
 import { GoalsView } from "@/components/features/goals/goals-view";
 
@@ -32,39 +33,25 @@ export default async function GoalsPage({
     }),
   ]);
 
-  let investmentTotal: number | null = null;
-  const rows = await Promise.all(
-    goals.map(async (g) => {
-      let current = g.currentAmount ? Number(g.currentAmount) : 0;
-      if (g.type === "NUMERIC" && g.linkKind === "CATEGORY" && g.linkCategoryId) {
-        const agg = await prisma.transaction.aggregate({
-          _sum: { amount: true },
-          where: { categoryId: g.linkCategoryId, year, householdId },
-        });
-        current = Number(agg._sum.amount ?? 0);
-      } else if (g.type === "NUMERIC" && g.linkKind === "INVESTMENT_TOTAL") {
-        if (investmentTotal === null)
-          investmentTotal = await getInvestmentTotal(year, householdId);
-        current = investmentTotal;
-      }
-      return {
-        id: g.id,
-        title: g.title,
-        type: g.type,
-        note: g.note ?? undefined,
-        target: g.targetAmount ? Number(g.targetAmount) : undefined,
-        current,
-        linkKind: g.linkKind,
-        linkCategoryId: g.linkCategoryId ?? undefined,
-        linkCategoryName: g.linkCategory?.name,
-        milestones: g.milestones.map((m) => ({
-          id: m.id,
-          title: m.title,
-          done: m.done,
-        })),
-      };
-    }),
-  );
+  const ctx = await getGoalContext(year, householdId);
+  const rows = goals.map((g) => ({
+    id: g.id,
+    title: g.title,
+    type: g.type,
+    note: g.note ?? undefined,
+    target: g.targetAmount ? Number(g.targetAmount) : undefined,
+    targetPercent: g.targetPercent ? Number(g.targetPercent) : undefined,
+    current: Number(g.currentAmount ?? 0),
+    linkKind: g.linkKind,
+    linkCategoryId: g.linkCategoryId ?? undefined,
+    linkCategoryName: g.linkCategory?.name,
+    progress: resolveGoalProgress(toGoalLike(g), ctx),
+    milestones: g.milestones.map((m) => ({
+      id: m.id,
+      title: m.title,
+      done: m.done,
+    })),
+  }));
 
   return (
     <GoalsView

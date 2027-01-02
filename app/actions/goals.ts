@@ -32,7 +32,16 @@ export async function createGoal(input: GoalInput) {
       year: d.year,
       type: d.type,
       note: d.note ?? null,
-      targetAmount: d.type === "NUMERIC" ? (d.targetAmount ?? 0) : null,
+      targetAmount:
+        d.type === "NUMERIC" &&
+        d.linkKind !== "BUDGET_CAP" &&
+        d.linkKind !== "NET_WORTH_GROWTH"
+          ? (d.targetAmount ?? 0)
+          : null,
+      targetPercent:
+        d.type === "NUMERIC" && d.linkKind === "NET_WORTH_GROWTH"
+          ? (d.targetPercent ?? 0)
+          : null,
       currentAmount:
         d.type === "NUMERIC" && d.linkKind === "NONE"
           ? (d.currentAmount ?? 0)
@@ -67,7 +76,16 @@ export async function updateGoal(id: string, input: GoalInput) {
       title: d.title,
       year: d.year,
       note: d.note ?? null,
-      targetAmount: d.type === "NUMERIC" ? (d.targetAmount ?? 0) : null,
+      targetAmount:
+        d.type === "NUMERIC" &&
+        d.linkKind !== "BUDGET_CAP" &&
+        d.linkKind !== "NET_WORTH_GROWTH"
+          ? (d.targetAmount ?? 0)
+          : null,
+      targetPercent:
+        d.type === "NUMERIC" && d.linkKind === "NET_WORTH_GROWTH"
+          ? (d.targetPercent ?? 0)
+          : null,
       currentAmount:
         d.type === "NUMERIC" && d.linkKind === "NONE"
           ? (d.currentAmount ?? 0)

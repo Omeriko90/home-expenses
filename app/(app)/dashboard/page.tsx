@@ -6,8 +6,8 @@ import {
   getCategorySpend,
   getMonthlyCategorySpend,
   getPortfolioSummaries,
-  getGoalStats,
 } from "@/lib/summary";
+import { getGoalStats } from "@/lib/goals";
 import { requireUser } from "@/lib/session";
 import { SummaryView } from "@/components/features/summary/summary-view";
 

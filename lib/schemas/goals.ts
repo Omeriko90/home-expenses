@@ -12,6 +12,9 @@ export const GoalLinkKinds = {
   None: "NONE",
   Category: "CATEGORY",
   InvestmentTotal: "INVESTMENT_TOTAL",
+  BudgetCap: "BUDGET_CAP",
+  NetWorthGrowth: "NET_WORTH_GROWTH",
+  Deposits: "DEPOSITS",
 } as const;
 
 export type GoalLinkKindValue =
@@ -24,8 +27,16 @@ export const goalSchema = z.object({
   note: z.string().max(500).optional().nullable(),
   targetAmount: z.number().optional().nullable(),
   currentAmount: z.number().optional().nullable(),
+  targetPercent: z.number().optional().nullable(),
   linkKind: z
-    .enum([GoalLinkKinds.None, GoalLinkKinds.Category, GoalLinkKinds.InvestmentTotal])
+    .enum([
+      GoalLinkKinds.None,
+      GoalLinkKinds.Category,
+      GoalLinkKinds.InvestmentTotal,
+      GoalLinkKinds.BudgetCap,
+      GoalLinkKinds.NetWorthGrowth,
+      GoalLinkKinds.Deposits,
+    ])
     .default(GoalLinkKinds.None),
   linkCategoryId: z.string().optional().nullable(),
   milestones: z.array(z.string()).optional(),
@@ -42,18 +53,46 @@ export function createGoalFormSchema(t?: Dictionary) {
         GoalLinkKinds.None,
         GoalLinkKinds.Category,
         GoalLinkKinds.InvestmentTotal,
+        GoalLinkKinds.BudgetCap,
+        GoalLinkKinds.NetWorthGrowth,
+        GoalLinkKinds.Deposits,
       ]),
       linkCategoryId: z.string(),
       target: z.number().optional(),
       current: z.number().optional(),
+      targetPercent: z.preprocess(
+        (v) => (v === "" || v == null ? undefined : Number(v)),
+        z.number().optional(),
+      ),
       milestonesText: z.string(),
       note: z.string().max(500),
     })
     .superRefine((v, ctx) => {
-      if (v.type === GoalTypes.Numeric && v.target == null) {
+      const amountKinds: string[] = [
+        GoalLinkKinds.None,
+        GoalLinkKinds.Category,
+        GoalLinkKinds.InvestmentTotal,
+        GoalLinkKinds.Deposits,
+      ];
+      if (
+        v.type === GoalTypes.Numeric &&
+        amountKinds.includes(v.linkKind) &&
+        v.target == null
+      ) {
         ctx.addIssue({
           code: "custom",
           path: ["target"],
+          message: t?.errors.required ?? "Required",
+        });
+      }
+      if (
+        v.type === GoalTypes.Numeric &&
+        v.linkKind === GoalLinkKinds.NetWorthGrowth &&
+        v.targetPercent == null
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["targetPercent"],
           message: t?.errors.required ?? "Required",
         });
       }

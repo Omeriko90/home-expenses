@@ -26,15 +26,9 @@ export function GoalCard({
   const { t } = useI18n();
   const [, startTransition] = React.useTransition();
 
-  const pct =
-    g.type === "NUMERIC"
-      ? g.target && g.target > 0
-        ? Math.min(100, (g.current / g.target) * 100)
-        : 0
-      : g.milestones.length > 0
-        ? (g.milestones.filter((m) => m.done).length / g.milestones.length) * 100
-        : 0;
-  const done = pct >= 100;
+  const p = g.progress;
+  const pct = p.pct;
+  const done = p.reached;
 
   return (
     <Card className="group/row flex flex-col">
@@ -84,21 +78,44 @@ export function GoalCard({
         {g.type === "NUMERIC" ? (
           <div className="mt-auto flex flex-col gap-2">
             <div className="flex items-baseline justify-between tnum">
-              <span className="text-lg font-semibold">{formatMoney(g.current)}</span>
+              <span className="text-lg font-semibold">
+                {p.unit === "percent"
+                  ? formatPercent(p.current / 100, { sign: true })
+                  : formatMoney(p.current)}
+              </span>
               <span className="text-sm text-muted-foreground">
-                / {formatMoney(g.target ?? 0)}
+                / {p.unit === "percent"
+                  ? formatPercent(p.target / 100)
+                  : formatMoney(p.target)}
               </span>
             </div>
             <Progress
               value={pct}
-              indicatorClassName={done ? "bg-success" : undefined}
+              indicatorClassName={
+                p.inverted
+                  ? done
+                    ? "bg-success"
+                    : "bg-expense"
+                  : done
+                    ? "bg-success"
+                    : undefined
+              }
             />
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>{formatPercent(pct / 100)}</span>
+              <span>
+                {p.inverted
+                  ? `${formatPercent(pct / 100)} ${t.goals.budgetUsed}`
+                  : formatPercent(pct / 100)}
+              </span>
               {g.linkCategoryName && <span>· {g.linkCategoryName}</span>}
               {g.linkKind === "INVESTMENT_TOTAL" && (
                 <span>· {t.goals.linkInvestment}</span>
               )}
+              {g.linkKind === "BUDGET_CAP" && <span>· {t.goals.linkBudgetCap}</span>}
+              {g.linkKind === "NET_WORTH_GROWTH" && (
+                <span>· {t.goals.linkNetWorthGrowth}</span>
+              )}
+              {g.linkKind === "DEPOSITS" && <span>· {t.goals.linkDeposits}</span>}
             </div>
           </div>
         ) : (

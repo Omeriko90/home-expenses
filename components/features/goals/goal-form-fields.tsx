@@ -49,6 +49,12 @@ export function GoalFormFields({
                 value: GoalLinkKinds.InvestmentTotal,
                 label: t.goals.linkInvestment,
               },
+              { value: GoalLinkKinds.BudgetCap, label: t.goals.linkBudgetCap },
+              {
+                value: GoalLinkKinds.NetWorthGrowth,
+                label: t.goals.linkNetWorthGrowth,
+              },
+              { value: GoalLinkKinds.Deposits, label: t.goals.linkDeposits },
             ]}
           />
           {linkKind === GoalLinkKinds.Category && (
@@ -62,12 +68,23 @@ export function GoalFormFields({
               }))}
             />
           )}
-          <div className="grid grid-cols-2 gap-4">
-            <MoneyField name="target" label={t.goals.target} required />
-            {linkKind === GoalLinkKinds.None && (
-              <MoneyField name="current" label={t.goals.current} />
+          {linkKind === GoalLinkKinds.NetWorthGrowth && (
+            <TextField
+              name="targetPercent"
+              type="number"
+              label={t.goals.targetPercent}
+              required
+            />
+          )}
+          {linkKind !== GoalLinkKinds.BudgetCap &&
+            linkKind !== GoalLinkKinds.NetWorthGrowth && (
+              <div className="grid grid-cols-2 gap-4">
+                <MoneyField name="target" label={t.goals.target} required />
+                {linkKind === GoalLinkKinds.None && (
+                  <MoneyField name="current" label={t.goals.current} />
+                )}
+              </div>
             )}
-          </div>
         </>
       ) : (
         <TextareaField

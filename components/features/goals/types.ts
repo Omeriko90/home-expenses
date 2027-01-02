@@ -1,3 +1,5 @@
+import type { GoalProgress } from "@/lib/goal-progress";
+
 export type Milestone = { id: string; title: string; done: boolean };
 
 export type Goal = {
@@ -6,10 +8,18 @@ export type Goal = {
   type: "NUMERIC" | "CHECKLIST";
   note?: string;
   target?: number;
+  targetPercent?: number;
   current: number;
-  linkKind: "NONE" | "CATEGORY" | "INVESTMENT_TOTAL";
+  linkKind:
+    | "NONE"
+    | "CATEGORY"
+    | "INVESTMENT_TOTAL"
+    | "BUDGET_CAP"
+    | "NET_WORTH_GROWTH"
+    | "DEPOSITS";
   linkCategoryId?: string;
   linkCategoryName?: string;
+  progress: GoalProgress;
   milestones: Milestone[];
 };
 
